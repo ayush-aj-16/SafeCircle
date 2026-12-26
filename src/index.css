@@ -131,6 +131,11 @@ html[data-pastel-mood="cloud"] {
   border: 1.5px solid var(--sc-border);
   box-shadow: var(--sc-shadow-soft);
   border-radius: 1.85rem;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.pastel-card:hover {
+  border-color: rgba(212, 188, 232, 0.95);
 }
 
 .pastel-card-glass {
