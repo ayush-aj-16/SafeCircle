@@ -28,6 +28,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { TranslationKey } from './lib/i18n';
 import { FakeCallModal } from './components/FakeCallModal';
+import { EmergencyQrScanView, parseEmergencyQrFromUrl } from './components/EmergencyQrModal';
 import { ShakeSosModal } from './components/ShakeSosModal';
 import { PastelBackdrop, PastelShieldBrand } from './components/PastelDecor';
 import { MEDIA_ASSETS } from './data/demoData';
@@ -143,6 +144,24 @@ const AppShell: React.FC = () => {
     lastKnownLocation,
   } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [scannedQrPayload, setScannedQrPayload] = useState(() => parseEmergencyQrFromUrl());
+
+  if (scannedQrPayload) {
+    return (
+      <div className="relative min-h-screen text-[#493B59]">
+        <PastelBackdrop />
+        <EmergencyQrScanView
+          payload={scannedQrPayload}
+          onExit={() => {
+            setScannedQrPayload(null);
+            if (window.location.search.includes('emergency_qr=1')) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
+          }}
+        />
+      </div>
+    );
+  }
 
   const navigate = (id: ScreenId) => {
     setScreen(id);
