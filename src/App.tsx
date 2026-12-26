@@ -14,6 +14,7 @@ import {
   Mic,
   Navigation,
   Palette,
+  QrCode,
   Route,
   Shield,
   ShieldAlert,
@@ -28,6 +29,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { TranslationKey } from './lib/i18n';
 import { FakeCallModal } from './components/FakeCallModal';
+import { EmergencyQrModal, EmergencyQrScanView, parseEmergencyQrFromUrl } from './components/EmergencyQrModal';
 import { ShakeSosModal } from './components/ShakeSosModal';
 import { PastelBackdrop, PastelShieldBrand } from './components/PastelDecor';
 import { MEDIA_ASSETS } from './data/demoData';
@@ -127,6 +129,8 @@ const AppShell: React.FC = () => {
     voiceSosEnabled,
     toggleVoiceSos,
     signOutUser,
+    profile,
+    contacts,
     quotaExceeded,
     toast,
     clearToast,
@@ -143,6 +147,37 @@ const AppShell: React.FC = () => {
     lastKnownLocation,
   } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [topQrOpen, setTopQrOpen] = useState(false);
+  const [scannedQrPayload, setScannedQrPayload] = useState(() => parseEmergencyQrFromUrl());
+
+  const primaryQrContact = [...contacts].sort((a, b) => a.priority - b.priority)[0];
+  const topQrPayload = {
+    name: profile.displayName || 'SafeCircle Member',
+    address: profile.homeAddress || 'Address not set',
+    parentName: primaryQrContact
+      ? `${primaryQrContact.name} (${primaryQrContact.relationship})`
+      : 'Parent / Guardian',
+    parentPhone: primaryQrContact?.phone || profile.phone || '112',
+    blood: profile.bloodGroup || 'Not specified',
+    medical: profile.medicalNotes || 'None listed',
+  };
+
+  if (scannedQrPayload) {
+    return (
+      <div className="relative min-h-screen text-[#493B59]">
+        <PastelBackdrop />
+        <EmergencyQrScanView
+          payload={scannedQrPayload}
+          onExit={() => {
+            setScannedQrPayload(null);
+            if (window.location.search.includes('emergency_qr=1')) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
+          }}
+        />
+      </div>
+    );
+  }
 
   const navigate = (id: ScreenId) => {
     setScreen(id);
@@ -382,6 +417,16 @@ const AppShell: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setTopQrOpen(true)}
+                aria-label="Open Emergency ID QR Code"
+                title="Emergency ID QR (address & parent phone if unconscious)"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/95 border border-[#D8C5FF] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
+              >
+                <QrCode className="w-4 h-4 text-[#6F53C4]" />
+                <span>Emergency QR</span>
+              </button>
+              <button
+                type="button"
                 onClick={toggleVoiceSos}
                 aria-pressed={voiceSosEnabled}
                 aria-label={voiceSosEnabled ? 'Turn off Voice SOS' : 'Turn on Voice-activated SOS'}
@@ -550,6 +595,15 @@ const AppShell: React.FC = () => {
         totalSeconds={shakeSos.countdownSeconds}
         onCancel={cancelShakeCountdown}
         onSendNow={confirmShakeSosNow}
+      />
+      <EmergencyQrModal
+        open={topQrOpen}
+        onClose={() => setTopQrOpen(false)}
+        payload={topQrPayload}
+        onPreviewScan={() => {
+          setTopQrOpen(false);
+          setScannedQrPayload(topQrPayload);
+        }}
       />
     </div>
   );

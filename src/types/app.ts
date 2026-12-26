@@ -37,6 +37,7 @@ export interface UserProfileData {
   displayName: string;
   email: string;
   phone: string;
+  homeAddress?: string;
   role: UserRole;
   accountStatus: 'active' | 'suspended';
   safeWord: string;
