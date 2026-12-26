@@ -130,7 +130,10 @@ const AppShell: React.FC = () => {
     voiceAssistEnabled,
     toggleVoiceAssist,
     voiceSosEnabled,
+    voiceSosPending,
     toggleVoiceSos,
+    confirmVoiceSosNow,
+    cancelVoiceSosPending,
     signOutUser,
     profile,
     contacts,
@@ -634,6 +637,42 @@ const AppShell: React.FC = () => {
           setScannedQrPayload(topQrPayload);
         }}
       />
+      {voiceSosPending && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-[28px] bg-white border-2 border-[#F5B7AC] shadow-2xl p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#FFE3DC] text-[#C83752] mx-auto flex items-center justify-center">
+              <Mic className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#C83752]">
+                Voice Command Confirmation
+              </p>
+              <h2 className="font-display text-xl font-bold text-[#493B59]">
+                Heard &ldquo;{voiceSosPending.keyword}&rdquo;
+              </h2>
+              <p className="text-xs text-[#6E5F7E]">
+                Sending SOS in <span className="font-mono font-bold text-[#C83752]">{voiceSosPending.remainingSeconds}s</span>. Say &ldquo;Cancel&rdquo; or tap below to stop.
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={cancelVoiceSosPending}
+                className="flex-1 py-2.5 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmVoiceSosNow}
+                className="flex-1 py-2.5 rounded-full pastel-btn-sos text-xs font-display font-bold cursor-pointer"
+              >
+                Send SOS Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

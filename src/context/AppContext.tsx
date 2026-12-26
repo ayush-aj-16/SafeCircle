@@ -124,7 +124,10 @@ interface AppContextValue {
   toggleVoiceAssist: () => void;
   voiceSosEnabled: boolean;
   voiceSosLastHeard: string;
+  voiceSosPending: { keyword: string; remainingSeconds: number } | null;
   toggleVoiceSos: () => void;
+  confirmVoiceSosNow: () => void;
+  cancelVoiceSosPending: () => void;
   hapticsEnabled: boolean;
   hapticsSupported: boolean;
   toggleHaptics: () => void;
@@ -365,6 +368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [voiceAssistEnabled, setVoiceAssistEnabled] = useState(false);
   const [voiceSosEnabled, setVoiceSosEnabled] = useState(false);
   const [voiceSosLastHeard, setVoiceSosLastHeard] = useState('');
+  const [voiceSosPending, setVoiceSosPending] = useState<{ keyword: string; remainingSeconds: number } | null>(null);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => {
     try { return localStorage.getItem('safecircle_haptics_v1') !== 'false'; } catch { return true; }
   });
@@ -1689,20 +1693,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       const normalized = latest.toLowerCase().trim();
       setVoiceSosLastHeard(normalized.slice(-60));
+
+      if (voiceSosPending) {
+        if (['cancel', 'stop', 'no', 'false alarm', 'रद्द'].some((cw) => normalized.includes(cw))) {
+          setVoiceSosPending(null);
+          speakLabel('Voice SOS cancelled.');
+          showToast('Voice SOS cancelled by voice command.', 'info');
+        }
+        return;
+      }
+
       const matched = keywords.find((kw) => normalized.includes(kw));
       if (matched) {
-        stopped = true;
-        try {
-          rec.stop();
-        } catch {
-          // ignore
-        }
-        setVoiceSosEnabled(false);
-        triggerEmergency('voiceguard_ai', {
-          detectedClass: `Voice SOS ("${matched}")`,
-          confidence: 0.96,
-          notes: `Triggered hands-free by Voice SOS keyword "${matched}".`,
-        }).catch(() => undefined);
+        triggerHaptic('warn', hapticsEnabled);
+        speakLabel(`Voice command ${matched} heard. Sending SOS in 5 seconds. Say cancel to stop.`);
+        setVoiceSosPending({ keyword: matched, remainingSeconds: 5 });
       }
     };
 
@@ -1738,7 +1743,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // ignore stop error
       }
     };
-  }, [voiceSosEnabled, activeAlert, language, profile.safeWord, triggerEmergency, showToast]);
+  }, [voiceSosEnabled, activeAlert, language, profile.safeWord, voiceSosPending, hapticsEnabled, speakLabel, showToast]);
+
+  const confirmVoiceSosNow = useCallback(() => {
+    if (!voiceSosPending) return;
+    const kw = voiceSosPending.keyword;
+    setVoiceSosPending(null);
+    setVoiceSosEnabled(false);
+    triggerEmergency('voiceguard_ai', {
+      detectedClass: `Voice SOS ("${kw}")`,
+      confidence: 0.96,
+      notes: `Confirmed Voice SOS keyword "${kw}".`,
+    }).catch(() => undefined);
+  }, [voiceSosPending, triggerEmergency]);
+
+  const cancelVoiceSosPending = useCallback(() => {
+    setVoiceSosPending(null);
+    speakLabel('Voice SOS cancelled.');
+    showToast('Voice SOS cancelled.', 'info');
+  }, [speakLabel, showToast]);
+
+  useEffect(() => {
+    if (!voiceSosPending) return;
+    const id = window.setInterval(() => {
+      setVoiceSosPending((prev) => {
+        if (!prev) return null;
+        if (prev.remainingSeconds <= 1) {
+          setVoiceSosEnabled(false);
+          triggerEmergency('voiceguard_ai', {
+            detectedClass: `Voice SOS ("${prev.keyword}")`,
+            confidence: 0.96,
+            notes: `Auto-confirmed after 5s Voice SOS countdown for "${prev.keyword}".`,
+          }).catch(() => undefined);
+          return null;
+        }
+        return { ...prev, remainingSeconds: prev.remainingSeconds - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [voiceSosPending, triggerEmergency]);
 
   const cancelEmergencyAsFalsePositive = useCallback(async () => {
     audioEngine.stopPhoneResponse();
@@ -3029,7 +3072,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toggleVoiceAssist,
     voiceSosEnabled,
     voiceSosLastHeard,
+    voiceSosPending,
     toggleVoiceSos,
+    confirmVoiceSosNow,
+    cancelVoiceSosPending,
     hapticsEnabled,
     hapticsSupported,
     toggleHaptics,
