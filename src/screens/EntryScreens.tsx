@@ -7,6 +7,8 @@ import {
 import {
   ArrowRight,
   Check,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Mail,
@@ -270,6 +272,7 @@ export const LoginScreen: React.FC = () => {
   const [authTab, setAuthTab] = useState<'google' | 'email' | 'phone'>('google');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [createEmailAccount, setCreateEmailAccount] = useState(false);
   const [emailAuthBusy, setEmailAuthBusy] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -522,7 +525,7 @@ export const LoginScreen: React.FC = () => {
                     <div className="mt-1.5 flex items-center gap-2 pastel-input px-3.5 py-2.5">
                       <Lock className="w-4 h-4 text-[#8A7B99]" />
                       <input
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         required
                         minLength={6}
                         value={passwordInput}
@@ -531,6 +534,14 @@ export const LoginScreen: React.FC = () => {
                         placeholder="At least 6 characters"
                         className="w-full bg-transparent text-sm outline-none"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="p-1 text-[#8A7B99] hover:text-[#493B59] cursor-pointer shrink-0"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </label>
                   <button
@@ -631,6 +642,7 @@ export const RegisterScreen: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'user' | 'student' | 'guardian'>('student');
   const [micConsent, setMicConsent] = useState(false);
@@ -761,15 +773,25 @@ export const RegisterScreen: React.FC = () => {
               </label>
               <label className="block text-xs font-bold text-[#6E5F7E]">
                 Password (min 6 characters)
-                <input
-                  type="password"
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  placeholder="Create password"
-                  className="mt-1.5 w-full pastel-input px-4 py-2.5 text-sm"
-                />
+                <div className="mt-1.5 flex items-center gap-2 pastel-input px-4 py-2.5">
+                  <input
+                    type={showRegPassword ? 'text' : 'password'}
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Create password"
+                    className="w-full bg-transparent text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRegPassword((v) => !v)}
+                    aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                    className="p-1 text-[#8A7B99] hover:text-[#493B59] cursor-pointer shrink-0"
+                  >
+                    {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </label>
             </div>
             <label className="block text-xs font-bold text-[#6E5F7E]">
