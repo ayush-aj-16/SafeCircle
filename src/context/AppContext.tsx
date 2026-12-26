@@ -1555,16 +1555,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const checkInJourney = useCallback(async () => {
-    setActiveJourney((prev) =>
-      prev
-        ? {
-            ...prev,
-            progressPercent: Math.min(96, prev.progressPercent + 24),
-            etaMinutes: Math.max(2, Math.round(prev.etaMinutes * 0.7)),
-            status: 'active',
-          }
-        : null,
-    );
+    setActiveJourney((prev) => {
+      if (!prev) return null;
+      const nextProgress = Math.min(100, prev.progressPercent + 25);
+      const reachedEnd = nextProgress >= 100;
+      return {
+        ...prev,
+        progressPercent: nextProgress,
+        etaMinutes: reachedEnd ? 0 : Math.max(2, Math.round(prev.etaMinutes * 0.7)),
+        status: reachedEnd ? 'completed' : 'active',
+      };
+    });
     showToast('Check-in recorded. Selected contacts remain updated.', 'success');
   }, [showToast]);
 

@@ -85,6 +85,16 @@ export const DashboardScreen: React.FC = () => {
     .map((p) => ({ ...p, dist: haversineMeters(location, p) }))
     .sort((a, b) => a.dist - b.dist)[0];
 
+  const nearestMedical = safePlaces
+    .filter((p) => /pharmacy|medical|clinic/i.test(p.name) || p.type === 'hospital')
+    .map((p) => ({ ...p, dist: haversineMeters(location, p) }))
+    .sort((a, b) => a.dist - b.dist)[0];
+
+  const nearestWashroom = safePlaces
+    .filter((p) => /toilet|washroom|restroom/i.test(p.name))
+    .map((p) => ({ ...p, dist: haversineMeters(location, p) }))
+    .sort((a, b) => a.dist - b.dist)[0];
+
   const formatDist = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 
   const nearbyAlert = notifications.find((n) => n.kind === 'nearby_distress' && n.responseAction === 'none');
@@ -394,6 +404,22 @@ export const DashboardScreen: React.FC = () => {
                 tone: 'bg-[#FFF3EF] border-[#F8D6CC]',
                 mapsQuery: 'hospital',
                 fallbackPhone: '108',
+              },
+              {
+                label: 'Nearest Medical / Pharmacy',
+                item: nearestMedical,
+                icon: MapPin,
+                tone: 'bg-[#EEFAF3] border-[#C6EBD7]',
+                mapsQuery: 'medical+pharmacy',
+                fallbackPhone: '108',
+              },
+              {
+                label: 'Nearest Public Toilet / Washroom',
+                item: nearestWashroom,
+                icon: MapPin,
+                tone: 'bg-[#EEF6FF] border-[#CFE3FC]',
+                mapsQuery: 'public+toilet+washroom',
+                fallbackPhone: '112',
               },
               {
                 label: 'Nearest Police Station',

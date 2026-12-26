@@ -12,6 +12,7 @@ import {
   MicOff,
   Plus,
   Shield,
+  Star,
   Trash2,
   UserCheck,
   Volume2,
@@ -489,10 +490,74 @@ export const CommunityMapScreen: React.FC = () => {
     quotaExceeded,
     setScreen,
     profile,
+    showToast,
   } = useApp();
 
   const [area, setArea] = useState('North University Avenue');
   const [availability, setAvailability] = useState<'daytime' | 'evening' | 'overnight' | 'flexible'>('evening');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewPlace, setReviewPlace] = useState('');
+  const [reviewText, setReviewText] = useState('');
+  const [reviews, setReviews] = useState<
+    { id: string; author: string; rating: number; place: string; comment: string; createdAtIso: string }[]
+  >(() => {
+    try {
+      const saved = localStorage.getItem('safecircle_user_reviews_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage error
+    }
+    return [
+      {
+        id: 'rev-1',
+        author: 'Ananya M.',
+        rating: 5,
+        place: 'University Avenue Corridor',
+        comment: 'Well-lit main road with active security booths and reliable mobile signal.',
+        createdAtIso: new Date(Date.now() - 86400000).toISOString(),
+      },
+      {
+        id: 'rev-2',
+        author: 'Priya S.',
+        rating: 4,
+        place: 'Transit Plaza Station',
+        comment: 'SafeCircle check-in worked smoothly on my evening commute.',
+        createdAtIso: new Date(Date.now() - 172800000).toISOString(),
+      },
+    ];
+  });
+
+  const avgRating =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+      : '5.0';
+
+  const handleReviewSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewText.trim()) return;
+    const entry = {
+      id: `rev-${Date.now()}`,
+      author: profile.displayName || 'SafeCircle Member',
+      rating: reviewRating,
+      place: reviewPlace.trim() || 'General Corridor',
+      comment: reviewText.trim(),
+      createdAtIso: new Date().toISOString(),
+    };
+    const next = [entry, ...reviews];
+    setReviews(next);
+    try {
+      localStorage.setItem('safecircle_user_reviews_v1', JSON.stringify(next.slice(0, 30)));
+    } catch {
+      // ignore storage error
+    }
+    setReviewPlace('');
+    setReviewText('');
+    setReviewRating(5);
+    showToast('Thank you! Your safety review has been added.', 'success');
+  };
 
   return (
     <div className="space-y-6">
@@ -621,6 +686,87 @@ export const CommunityMapScreen: React.FC = () => {
           </form>
         </div>
       </div>
+
+      {/* User Reviews & Safety Ratings */}
+      <section className="pastel-card p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#493B59] flex items-center gap-2">
+              <Star className="w-5 h-5 text-[#E59819] fill-[#E59819]" />
+              User Reviews &amp; Corridor Ratings
+            </h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              Share feedback on route lighting, network coverage, and SafeCircle safety tools.
+            </p>
+          </div>
+          <div className="px-4 py-1.5 rounded-full bg-[#FFFCF0] border border-[#F5DFAA] text-xs font-bold text-[#9E6716]">
+            {avgRating} ★ ({reviews.length} reviews)
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form onSubmit={handleReviewSubmit} className="lg:col-span-5 space-y-3 rounded-3xl bg-[#FAF7FC] border border-[#EFE4EE] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#493B59]">Your Rating</span>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    aria-label={`Rate ${star} stars`}
+                    className="p-1 cursor-pointer"
+                  >
+                    <Star
+                      className={`w-4 h-4 ${
+                        star <= reviewRating ? 'text-[#E59819] fill-[#E59819]' : 'text-[#D3C7DD]'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input
+              type="text"
+              value={reviewPlace}
+              onChange={(e) => setReviewPlace(e.target.value)}
+              placeholder="Location or route (optional)"
+              className="w-full pastel-input px-3.5 py-2 text-xs"
+            />
+            <textarea
+              required
+              rows={3}
+              value={reviewText}
+              onChange={(e) => setReviewText(e.target.value)}
+              placeholder="Share your safety review or corridor feedback..."
+              className="w-full pastel-input px-3.5 py-2 text-xs resize-none"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+            >
+              Submit Review
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            {reviews.map((rev) => (
+              <div key={rev.id} className="rounded-2xl border border-[#EFE4EE] bg-white p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-[#493B59]">{rev.author}</p>
+                    <p className="text-[11px] text-[#8A7B99]">{rev.place}</p>
+                  </div>
+                  <span className="text-xs font-bold text-[#E59819]">
+                    {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                  </span>
+                </div>
+                <p className="text-xs text-[#6E5F7E] leading-relaxed">{rev.comment}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

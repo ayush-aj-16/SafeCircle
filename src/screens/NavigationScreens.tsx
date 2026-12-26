@@ -141,6 +141,14 @@ export const SafeRouteScreen: React.FC = () => {
                 ))}
               </select>
             </label>
+            {activeRoute && (
+              <div className="rounded-2xl bg-[#F5EFFF] border border-[#DFD2FA] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#5B41A8]">Estimated time</span>
+                <span className="font-mono font-bold text-[#493B59] tabular-nums">
+                  ~{activeRoute.estimatedMinutes} min ({formatDistance(activeRoute.distanceMeters)})
+                </span>
+              </div>
+            )}
             <label className="flex items-center justify-between gap-2 pt-1 text-xs font-semibold text-[#493B59] cursor-pointer">
               <span>Prefer routes with network available</span>
               <input
@@ -296,6 +304,9 @@ export const SafeCircleJourneyScreen: React.FC = () => {
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>(
     contacts.slice(0, 2).map((c) => c.id),
   );
+  const [askSafeArrival, setAskSafeArrival] = useState(false);
+
+  const showArrivalPrompt = askSafeArrival || activeJourney?.status === 'completed';
 
   const toggleContact = (id: string) => {
     setSelectedContactIds((prev) =>
@@ -343,37 +354,71 @@ export const SafeCircleJourneyScreen: React.FC = () => {
                 />
               </div>
 
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={checkInJourney}
-                  className="px-5 py-2.5 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
-                >
-                  Check In Now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => completeJourney(false)}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] text-white text-xs font-display font-semibold cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Arrived Safely
-                </button>
-                <button
-                  type="button"
-                  onClick={escalateJourney}
-                  className="px-4 py-2.5 rounded-full bg-[#FFDFDA] border border-[#F5B7AC] text-[#A8273E] text-xs font-bold cursor-pointer"
-                >
-                  Simulate Missed Check-In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => completeJourney(true)}
-                  className="px-4 py-2.5 rounded-full bg-white border border-[#EFE4EE] text-[#6E5F7E] text-xs font-bold cursor-pointer"
-                >
-                  Stop Tracking
-                </button>
-              </div>
+              {showArrivalPrompt ? (
+                <div className="rounded-2xl border-2 border-[#8AD1AE] bg-[#E8F8EF] p-4 space-y-3">
+                  <p className="font-display text-base font-bold text-[#1E5C41]">
+                    Journey completed — have you reached safely?
+                  </p>
+                  <p className="text-xs text-[#2B6E4E]">
+                    Confirming safe arrival lets your trusted contacts and guardian know you are safe. If you need help, trigger SOS right away.
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setAskSafeArrival(false);
+                        await completeJourney(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] text-white text-xs font-display font-semibold cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Yes, I Reached Safely
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setAskSafeArrival(false);
+                        await escalateJourney();
+                      }}
+                      className="px-4 py-2.5 rounded-full bg-[#FFDFDA] border border-[#F5B7AC] text-[#A8273E] text-xs font-bold cursor-pointer"
+                    >
+                      No, Need Help (SOS)
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={checkInJourney}
+                    className="px-5 py-2.5 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+                  >
+                    Check In Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAskSafeArrival(true)}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] text-white text-xs font-display font-semibold cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Complete Journey
+                  </button>
+                  <button
+                    type="button"
+                    onClick={escalateJourney}
+                    className="px-4 py-2.5 rounded-full bg-[#FFDFDA] border border-[#F5B7AC] text-[#A8273E] text-xs font-bold cursor-pointer"
+                  >
+                    Simulate Missed Check-In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => completeJourney(true)}
+                    className="px-4 py-2.5 rounded-full bg-white border border-[#EFE4EE] text-[#6E5F7E] text-xs font-bold cursor-pointer"
+                  >
+                    Stop Tracking
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <form
@@ -583,7 +628,7 @@ export const SafeSpotScreen: React.FC = () => {
         </form>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <a
           href={`https://www.google.com/maps/search/hospital/@${location.lat},${location.lng},15z`}
           target="_blank"
@@ -595,11 +640,45 @@ export const SafeSpotScreen: React.FC = () => {
               <Hospital className="w-4 h-4" />
             </PastelIconOrb>
             <div>
-              <p className="font-display text-sm font-bold text-[#493B59]">Find Nearest Hospital</p>
-              <p className="text-xs text-[#6E5F7E]">Open live hospitals near your current GPS coordinates</p>
+              <p className="font-display text-sm font-bold text-[#493B59]">Nearest Hospital</p>
+              <p className="text-xs text-[#6E5F7E]">Live hospitals near GPS</p>
             </div>
           </div>
-          <span className="text-xs font-bold text-[#6F53C4] shrink-0">Open Maps →</span>
+          <span className="text-xs font-bold text-[#6F53C4] shrink-0">Maps →</span>
+        </a>
+        <a
+          href={`https://www.google.com/maps/search/medical+pharmacy/@${location.lat},${location.lng},15z`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-2xl border border-[#C6EBD7] bg-[#EEFAF3] p-4 flex items-center justify-between gap-3 hover:brightness-97 transition"
+        >
+          <div className="flex items-center gap-3">
+            <PastelIconOrb tone="mint" size="sm">
+              <Plus className="w-4 h-4" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-sm font-bold text-[#493B59]">Nearest Medical</p>
+              <p className="text-xs text-[#6E5F7E]">24/7 pharmacies &amp; clinics</p>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-[#287D58] shrink-0">Maps →</span>
+        </a>
+        <a
+          href={`https://www.google.com/maps/search/public+toilet+washroom/@${location.lat},${location.lng},15z`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-2xl border border-[#CFE3FC] bg-[#EEF6FF] p-4 flex items-center justify-between gap-3 hover:brightness-97 transition"
+        >
+          <div className="flex items-center gap-3">
+            <PastelIconOrb tone="blue" size="sm">
+              <MapPin className="w-4 h-4" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-sm font-bold text-[#493B59]">Public Washrooms</p>
+              <p className="text-xs text-[#6E5F7E]">Nearby toilets &amp; restrooms</p>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-[#2F64BA] shrink-0">Maps →</span>
         </a>
         <a
           href={`https://www.google.com/maps/search/police+station/@${location.lat},${location.lng},15z`}
@@ -612,11 +691,11 @@ export const SafeSpotScreen: React.FC = () => {
               <Shield className="w-4 h-4" />
             </PastelIconOrb>
             <div>
-              <p className="font-display text-sm font-bold text-[#493B59]">Find Nearest Police Station</p>
-              <p className="text-xs text-[#6E5F7E]">Open live police stations near your current GPS coordinates</p>
+              <p className="font-display text-sm font-bold text-[#493B59]">Nearest Police</p>
+              <p className="text-xs text-[#6E5F7E]">Live police stations near GPS</p>
             </div>
           </div>
-          <span className="text-xs font-bold text-[#6F53C4] shrink-0">Open Maps →</span>
+          <span className="text-xs font-bold text-[#6F53C4] shrink-0">Maps →</span>
         </a>
       </div>
 
