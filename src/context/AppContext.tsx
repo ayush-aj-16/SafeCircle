@@ -316,7 +316,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return 'splash';
   });
-  const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('safecircle_theme_v1');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // ignore storage error
+    }
+    return 'light';
+  });
   const [language, setLanguageState] = useState<AppLanguage>(() => {
     try {
       const saved = localStorage.getItem('safecircle_language_v1');
@@ -523,14 +531,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Apply light pastel mood (Warm Cream vs Lavender Cloud — never dark mode)
+  // Apply Light or Dark theme
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('dark');
     if (theme === 'dark') {
-      root.setAttribute('data-pastel-mood', 'cloud');
+      root.classList.add('dark');
+      root.setAttribute('data-theme', 'dark');
+      root.removeAttribute('data-pastel-mood');
     } else {
+      root.classList.remove('dark');
+      root.setAttribute('data-theme', 'light');
       root.setAttribute('data-pastel-mood', 'cream');
+    }
+    try {
+      localStorage.setItem('safecircle_theme_v1', theme);
+    } catch {
+      // ignore storage error
     }
   }, [theme]);
 

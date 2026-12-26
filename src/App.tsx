@@ -12,6 +12,7 @@ import {
   Map as MapIcon,
   Menu,
   Mic,
+  Moon,
   Navigation,
   Palette,
   QrCode,
@@ -19,6 +20,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Sun,
   User,
   Users,
   Volume2,
@@ -409,11 +411,15 @@ const AppShell: React.FC = () => {
                 type="button"
                 onClick={toggleTheme}
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-semibold text-[#493B59] hover:bg-[#FDE8F2] shadow-sm transition-colors cursor-pointer shrink-0"
-                aria-label="Switch pastel mood"
-                title={theme === 'light' ? 'Switch to Lavender Cloud pastel' : 'Switch to Warm Cream pastel'}
+                aria-label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+                title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
               >
-                <Palette className="w-4 h-4 text-[#7456C9]" />
-                <span className="hidden md:inline">{theme === 'light' ? 'Cream' : 'Cloud'}</span>
+                {theme === 'light' ? (
+                  <Moon className="w-4 h-4 text-[#7456C9]" />
+                ) : (
+                  <Sun className="w-4 h-4 text-[#E59819]" />
+                )}
+                <span className="hidden md:inline">{theme === 'light' ? 'Dark' : 'Light'}</span>
               </button>
               <button
                 type="button"
