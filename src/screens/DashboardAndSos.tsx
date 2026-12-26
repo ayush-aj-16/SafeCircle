@@ -57,6 +57,7 @@ export const DashboardScreen: React.FC = () => {
     batteryPercent,
     batteryCharging,
     location,
+    lastKnownLocation,
     locationError,
     refreshGpsLocation,
     triggerEmergency,
@@ -561,6 +562,19 @@ export const DashboardScreen: React.FC = () => {
             ))}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
+            const urgentMsg = `I don’t feel safe right now and need your help. Please call me as soon as you receive this. My current or last known location is: ${mapsUrl}. If you can’t reach me, please contact emergency services.`;
+            sendFamilyChatMessage('user', urgentMsg);
+          }}
+          className="w-full py-3 px-4 rounded-2xl pastel-btn-sos text-xs font-display font-bold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(235,74,106,0.55)] cursor-pointer"
+        >
+          <AlertOctagon className="w-4 h-4 shrink-0" />
+          Send Urgent Preloaded Message: &ldquo;I don&rsquo;t feel safe right now…&rdquo;
+        </button>
 
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1 rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-3.5">
           {familyChatMessages.map((msg) => {
