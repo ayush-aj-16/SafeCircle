@@ -131,6 +131,9 @@ interface AppContextValue {
   hapticsEnabled: boolean;
   hapticsSupported: boolean;
   toggleHaptics: () => void;
+  audioGuidanceEnabled: boolean;
+  toggleAudioGuidance: () => void;
+  speakContextGuidance: () => void;
   authReady: boolean;
   firebaseUser: User | null;
   demoMode: boolean;
@@ -372,6 +375,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => {
     try { return localStorage.getItem('safecircle_haptics_v1') !== 'false'; } catch { return true; }
   });
+  const [audioGuidanceEnabled, setAudioGuidanceEnabled] = useState<boolean>(false);
   const hapticsSupported = isHapticsSupported();
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -1330,6 +1334,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [language],
   );
+
+  const speakContextGuidance = useCallback(() => {
+    const parts: string[] = [];
+    if (activeAlert) {
+      parts.push('Emergency SOS is active. Stay calm and move toward a well-lit populated area.');
+    } else if (!isOnline) {
+      parts.push('You are offline. Emergency alerts will queue locally and your GPS coordinates remain cached.');
+    } else if (batteryPercent < 15 && !batteryCharging) {
+      parts.push(`Battery is low at ${batteryPercent} percent. Your last known location has been saved for your guardian.`);
+    } else if (activeJourney) {
+      parts.push(
+        `SafeCircle journey to ${activeJourney.destinationLabel} is ${activeJourney.progressPercent} percent complete, about ${activeJourney.etaMinutes} minutes remaining.`,
+      );
+    } else {
+      parts.push('Protection is ready. Location and trusted contacts are standing by.');
+    }
+    const nearestSpot = [...safePlaces]
+      .filter((p) => p.type === 'police' || p.type === 'hospital')
+      .map((p) => {
+        const dLat = ((p.lat - location.lat) * Math.PI) / 180;
+        const dLng = ((p.lng - location.lng) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos((location.lat * Math.PI) / 180) *
+            Math.cos((p.lat * Math.PI) / 180) *
+            Math.sin(dLng / 2) ** 2;
+        const distM = Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        return { name: p.name, distM };
+      })
+      .sort((x, y) => x.distM - y.distM)[0];
+    if (nearestSpot && nearestSpot.distM <= 15000) {
+      parts.push(`Nearest assistance is ${nearestSpot.name}, about ${nearestSpot.distM} meters away.`);
+    }
+    speakLabel(parts.join(' '));
+    showToast('Speaking context-aware audio guidance.', 'info');
+  }, [
+    activeAlert,
+    isOnline,
+    batteryPercent,
+    batteryCharging,
+    activeJourney,
+    safePlaces,
+    location.lat,
+    location.lng,
+    speakLabel,
+    showToast,
+  ]);
+
+  const toggleAudioGuidance = useCallback(() => {
+    setAudioGuidanceEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        showToast('Context-Aware Audio Guidance enabled.', 'success');
+      } else {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        showToast('Context-Aware Audio Guidance turned off.', 'info');
+      }
+      return next;
+    });
+  }, [showToast]);
+
+  const prevGuidanceKeyRef = useRef('');
+  useEffect(() => {
+    if (!audioGuidanceEnabled) return;
+    const key = `${Boolean(activeAlert)}|${isOnline}|${batteryPercent < 15}|${activeJourney?.id || ''}|${activeJourney?.status || ''}`;
+    if (prevGuidanceKeyRef.current !== key) {
+      prevGuidanceKeyRef.current = key;
+      speakContextGuidance();
+    }
+  }, [audioGuidanceEnabled, activeAlert, isOnline, batteryPercent, activeJourney?.id, activeJourney?.status, speakContextGuidance]);
 
   const toggleVoiceAssist = useCallback(() => {
     setVoiceAssistEnabled((prev) => {
@@ -3079,6 +3155,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     hapticsEnabled,
     hapticsSupported,
     toggleHaptics,
+    audioGuidanceEnabled,
+    toggleAudioGuidance,
+    speakContextGuidance,
     authReady,
     firebaseUser,
     demoMode,

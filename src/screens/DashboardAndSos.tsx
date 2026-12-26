@@ -138,6 +138,9 @@ export const DashboardScreen: React.FC = () => {
     notifications,
     respondNotification,
     offlineQueue,
+    audioGuidanceEnabled,
+    toggleAudioGuidance,
+    speakContextGuidance,
     scheduleFakeCall,
     shakeSos,
     setShakeSosEnabled,
@@ -388,6 +391,28 @@ export const DashboardScreen: React.FC = () => {
               <span className="text-xs font-bold text-[#2D8A64]">
                 Ready · {contacts.length} trusted contacts
               </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={speakContextGuidance}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F5EFFF] border border-[#DFD2FA] text-xs font-bold text-[#5B41A8] cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  Audio Guidance
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAudioGuidance}
+                  aria-pressed={audioGuidanceEnabled}
+                  className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${
+                    audioGuidanceEnabled
+                      ? 'bg-[#6F53C4] border-[#6F53C4] text-white'
+                      : 'bg-white border-[#EFE4EE] text-[#6E5F7E]'
+                  }`}
+                >
+                  {audioGuidanceEnabled ? 'Auto-Guide: ON' : 'Auto-Guide: OFF'}
+                </button>
+              </div>
             </div>
 
             {offlineQueue.length > 0 && (
@@ -911,6 +936,9 @@ export const SosScreen: React.FC = () => {
     queueOfflineSosNow,
     retryOfflineQueue,
     removeFromOfflineQueue,
+    audioGuidanceEnabled,
+    toggleAudioGuidance,
+    speakContextGuidance,
     t,
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);
