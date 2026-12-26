@@ -268,3 +268,13 @@ export interface ParentMessageItem {
   readByGuardianName?: string;
 }
 
+export interface FamilyChatMessage {
+  id: string;
+  sender: 'user' | 'parent';
+  senderName: string;
+  text: string;
+  createdAtIso: string;
+  readByRecipient: boolean;
+  readAtIso?: string;
+}
+

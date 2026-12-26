@@ -14,12 +14,14 @@ import {
   Flashlight,
   Hospital,
   MapPin,
+  MessageCircle,
   Mic,
   MicOff,
   Navigation,
   PhoneCall,
   RefreshCw,
   Route,
+  Send,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -72,8 +74,16 @@ export const DashboardScreen: React.FC = () => {
     demoMode,
     firebaseUser,
     parentMessages,
+    familyChatMessages,
+    sendFamilyChatMessage,
+    markFamilyChatRead,
     t,
   } = useApp();
+  const [chatDraft, setChatDraft] = useState('');
+
+  useEffect(() => {
+    markFamilyChatRead('user');
+  }, [familyChatMessages.length, markFamilyChatRead]);
 
   const nearestHospital = safePlaces
     .filter((p) => p.type === 'hospital')
@@ -528,6 +538,78 @@ export const DashboardScreen: React.FC = () => {
           )}
         </section>
       </div>
+
+      {/* User <-> Parent / Guardian Chat */}
+      <section className="pastel-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-base font-semibold text-[#493B59] flex items-center gap-2.5">
+            <PastelIconOrb tone="lavender" size="sm">
+              <MessageCircle className="w-4 h-4" />
+            </PastelIconOrb>
+            Chat with Parent / Guardian
+          </h2>
+          <div className="flex flex-wrap gap-1.5">
+            {['On my way home', 'Reached safely', 'Please call me'].map((quick) => (
+              <button
+                key={quick}
+                type="button"
+                onClick={() => sendFamilyChatMessage('user', quick)}
+                className="px-3 py-1 rounded-full bg-[#F5EFFF] border border-[#DFD2FA] text-[11px] font-bold text-[#5B41A8] hover:brightness-97 cursor-pointer"
+              >
+                {quick}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2 max-h-56 overflow-y-auto pr-1 rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-3.5">
+          {familyChatMessages.map((msg) => {
+            const isUser = msg.sender === 'user';
+            return (
+              <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs space-y-1 ${
+                    isUser
+                      ? 'bg-[#6F53C4] text-white'
+                      : 'bg-white border border-[#EFE4EE] text-[#493B59]'
+                  }`}
+                >
+                  <p className="leading-relaxed">{msg.text}</p>
+                  <p className={`text-[10px] ${isUser ? 'text-white/80' : 'text-[#8A7B99]'}`}>
+                    {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {isUser ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!chatDraft.trim()) return;
+            sendFamilyChatMessage('user', chatDraft);
+            setChatDraft('');
+          }}
+        >
+          <input
+            type="text"
+            value={chatDraft}
+            onChange={(e) => setChatDraft(e.target.value)}
+            placeholder="Message your parent or guardian..."
+            className="flex-1 pastel-input px-4 py-2.5 text-xs"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer shrink-0"
+          >
+            <Send className="w-3.5 h-3.5" />
+            Send
+          </button>
+        </form>
+      </section>
 
       {/* Bottom 2-column Summary: Trusted Contacts & Recent History */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

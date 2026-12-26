@@ -68,6 +68,7 @@ import type {
   EmergencyHistoryItem,
   EvidenceRecordItem,
   FakeCallConfig,
+  FamilyChatMessage,
   GuardianLinkItem,
   JourneyItem,
   NotificationItem,
@@ -243,6 +244,11 @@ interface AppContextValue {
   triggerLocationLostDemo: () => void;
   triggerInactivity12hDemo: () => void;
 
+  // Two-way User <-> Parent/Guardian Chat
+  familyChatMessages: FamilyChatMessage[];
+  sendFamilyChatMessage: (sender: 'user' | 'parent', text: string) => void;
+  markFamilyChatRead: (viewer: 'user' | 'parent') => void;
+
   // VoiceGuard
   voiceGuard: VoiceGuardMetrics;
   toggleVoiceGuard: (enable: boolean) => Promise<void>;
@@ -394,6 +400,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore storage error
     }
     return new Date().toISOString();
+  });
+  const [familyChatMessages, setFamilyChatMessages] = useState<FamilyChatMessage[]>(() => {
+    try {
+      const raw = localStorage.getItem('safecircle_family_chat_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as FamilyChatMessage[];
+      }
+    } catch {
+      // ignore storage error
+    }
+    return [
+      {
+        id: 'fc-welcome-1',
+        sender: 'parent',
+        senderName: 'Parent / Guardian',
+        text: 'Hi! Message me here anytime during your commute.',
+        createdAtIso: new Date(Date.now() - 3600000).toISOString(),
+        readByRecipient: true,
+        readAtIso: new Date(Date.now() - 3500000).toISOString(),
+      },
+    ];
   });
 
   const [voiceGuard, setVoiceGuard] = useState<VoiceGuardMetrics>({
@@ -627,7 +655,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     prevOfflineRef.current = offlineWarningActive;
   }, [offlineWarningActive, lastKnownLocation, profile.uid, showToast]);
 
-  // Persist parent alert messages and track user activity
+  // Persist parent alert messages and family chat messages
   useEffect(() => {
     try {
       localStorage.setItem('safecircle_parent_messages_v1', JSON.stringify(parentMessages.slice(0, 30)));
@@ -635,6 +663,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore storage error
     }
   }, [parentMessages]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('safecircle_family_chat_v1', JSON.stringify(familyChatMessages.slice(-50)));
+    } catch {
+      // ignore storage error
+    }
+  }, [familyChatMessages]);
+
+  const sendFamilyChatMessage = useCallback(
+    (sender: 'user' | 'parent', text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      const msg: FamilyChatMessage = {
+        id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sender,
+        senderName:
+          sender === 'user'
+            ? profile.displayName || 'SafeCircle Member'
+            : wardGuardianLinks.find((l) => l.status === 'active')?.guardianName || 'Parent / Guardian',
+        text: clean.slice(0, 500),
+        createdAtIso: new Date().toISOString(),
+        readByRecipient: false,
+      };
+      setFamilyChatMessages((prev) => [...prev, msg].slice(-50));
+      showToast(sender === 'user' ? 'Message sent to parent.' : 'Reply sent to user.', 'success');
+    },
+    [profile.displayName, wardGuardianLinks, showToast],
+  );
+
+  const markFamilyChatRead = useCallback((viewer: 'user' | 'parent') => {
+    const targetSender = viewer === 'user' ? 'parent' : 'user';
+    const nowIso = new Date().toISOString();
+    setFamilyChatMessages((prev) => {
+      let changed = false;
+      const next = prev.map((m) => {
+        if (m.sender === targetSender && !m.readByRecipient) {
+          changed = true;
+          return { ...m, readByRecipient: true, readAtIso: nowIso };
+        }
+        return m;
+      });
+      return changed ? next : prev;
+    });
+  }, []);
 
   useEffect(() => {
     const touchActivity = () => {
@@ -2414,6 +2487,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     markAllParentMessagesRead,
     triggerLocationLostDemo,
     triggerInactivity12hDemo,
+    familyChatMessages,
+    sendFamilyChatMessage,
+    markFamilyChatRead,
     voiceGuard,
     toggleVoiceGuard,
     updateVoiceGuardSettings,

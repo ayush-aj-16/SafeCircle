@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -14,11 +14,13 @@ import {
   KeyRound,
   Link2,
   MapPin,
+  MessageCircle,
   Mic,
   MicOff,
   Navigation,
   Phone,
   RefreshCw,
+  Send,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -143,7 +145,15 @@ export const GuardianDashboardScreen: React.FC = () => {
     parentMessages,
     markParentMessageRead,
     markAllParentMessagesRead,
+    familyChatMessages,
+    sendFamilyChatMessage,
+    markFamilyChatRead,
   } = useApp();
+  const [guardianChatDraft, setGuardianChatDraft] = useState('');
+
+  useEffect(() => {
+    markFamilyChatRead('parent');
+  }, [familyChatMessages.length, markFamilyChatRead]);
 
   const activeWards = useMemo(
     () => monitoredWards.filter((w) => w.status === 'active'),
@@ -579,6 +589,73 @@ export const GuardianDashboardScreen: React.FC = () => {
                     ))}
                   </div>
                 )}
+              </div>
+
+              <div className="pastel-card p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-sm font-semibold text-[#493B59] flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-[#287D58]" />
+                    Chat with {selected.wardDisplayName}
+                  </h2>
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1 rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-3">
+                  {familyChatMessages.map((msg) => {
+                    const isParent = msg.sender === 'parent';
+                    return (
+                      <div key={msg.id} className={`flex ${isParent ? 'justify-end' : 'justify-start'}`}>
+                        <div
+                          className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs space-y-0.5 ${
+                            isParent
+                              ? 'bg-[#2D8A64] text-white'
+                              : 'bg-white border border-[#EFE4EE] text-[#493B59]'
+                          }`}
+                        >
+                          <p className="leading-relaxed">{msg.text}</p>
+                          <p className={`text-[10px] ${isParent ? 'text-white/80' : 'text-[#8A7B99]'}`}>
+                            {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {isParent ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {['Stay safe, I am watching', 'Call me when you reach'].map((quick) => (
+                    <button
+                      key={quick}
+                      type="button"
+                      onClick={() => sendFamilyChatMessage('parent', quick)}
+                      className="px-2.5 py-1 rounded-full bg-[#E4F5EA] text-[#1E5C41] text-[10px] font-bold cursor-pointer"
+                    >
+                      {quick}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!guardianChatDraft.trim()) return;
+                    sendFamilyChatMessage('parent', guardianChatDraft);
+                    setGuardianChatDraft('');
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={guardianChatDraft}
+                    onChange={(e) => setGuardianChatDraft(e.target.value)}
+                    placeholder="Reply to user..."
+                    className="flex-1 min-w-0 pastel-input px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] text-white text-xs font-display font-semibold cursor-pointer shrink-0"
+                  >
+                    <Send className="w-3 h-3" />
+                    Send
+                  </button>
+                </form>
               </div>
 
               <div className="pastel-card p-5 space-y-3">
