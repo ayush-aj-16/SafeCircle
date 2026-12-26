@@ -19,7 +19,6 @@ import {
   MicOff,
   Navigation,
   PhoneCall,
-  QrCode,
   RefreshCw,
   Route,
   Send,
@@ -39,7 +38,6 @@ import {
 import { useApp } from '../context/AppContext';
 import { MEDIA_ASSETS } from '../data/demoData';
 import { buildSmsFallbackHref } from '../lib/offlineQueue';
-import { EmergencyQrModal, EmergencyQrScanView } from '../components/EmergencyQrModal';
 import { haversineMeters } from '../lib/safetyMath';
 import { audioEngine } from '../lib/audioEngine';
 import {
@@ -90,28 +88,10 @@ export const DashboardScreen: React.FC = () => {
     t,
   } = useApp();
   const [chatDraft, setChatDraft] = useState('');
-  const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [qrScanPreview, setQrScanPreview] = useState(false);
-
-  const primaryGuardianContact = [...contacts].sort((a, b) => a.priority - b.priority)[0];
-  const emergencyQrPayload = {
-    name: profile.displayName || 'SafeCircle Member',
-    address: profile.homeAddress || 'Address not set',
-    parentName: primaryGuardianContact
-      ? `${primaryGuardianContact.name} (${primaryGuardianContact.relationship})`
-      : 'Parent / Guardian',
-    parentPhone: primaryGuardianContact?.phone || profile.phone || '112',
-    blood: profile.bloodGroup || 'Not specified',
-    medical: profile.medicalNotes || 'None listed',
-  };
 
   useEffect(() => {
     markFamilyChatRead('user');
   }, [familyChatMessages.length, markFamilyChatRead]);
-
-  if (qrScanPreview) {
-    return <EmergencyQrScanView payload={emergencyQrPayload} onExit={() => setQrScanPreview(false)} />;
-  }
 
   const nearestHospital = safePlaces
     .filter((p) => p.type === 'hospital')
@@ -334,14 +314,6 @@ export const DashboardScreen: React.FC = () => {
               <span className="text-xs font-bold text-[#2D8A64]">
                 Ready · {contacts.length} trusted contacts
               </span>
-              <button
-                type="button"
-                onClick={() => setQrModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#EFE4EE] text-xs font-semibold text-[#493B59] hover:bg-[#FAF7FC] cursor-pointer"
-              >
-                <QrCode className="w-3.5 h-3.5 text-[#6E5F7E]" />
-                Emergency QR
-              </button>
             </div>
 
             {offlineQueue.length > 0 && (
@@ -815,15 +787,6 @@ export const DashboardScreen: React.FC = () => {
           </div>
         </section>
       </div>
-      <EmergencyQrModal
-        open={qrModalOpen}
-        onClose={() => setQrModalOpen(false)}
-        payload={emergencyQrPayload}
-        onPreviewScan={() => {
-          setQrModalOpen(false);
-          setQrScanPreview(true);
-        }}
-      />
     </div>
   );
 };

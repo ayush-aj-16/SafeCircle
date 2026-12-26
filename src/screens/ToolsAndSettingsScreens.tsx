@@ -9,7 +9,6 @@ import {
   Lock,
   MapPin,
   PhoneCall,
-  QrCode,
   RefreshCw,
   Send,
   Share2,
@@ -19,7 +18,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { EmergencyQrModal, EmergencyQrScanView } from '../components/EmergencyQrModal';
 import { MEDIA_ASSETS } from '../data/demoData';
 import { PastelIconOrb } from '../components/PastelDecor';
 import { GuardianAccessManager } from './GuardianScreens';
@@ -385,31 +383,14 @@ export const EmergencyHistoryScreen: React.FC = () => {
 };
 
 export const UserProfileScreen: React.FC = () => {
-  const { profile, updateProfile, scheduleFakeCall, firebaseUser, signOutUser, shakeSos, setShakeSosEnabled, setScreen, contacts } = useApp();
+  const { profile, updateProfile, scheduleFakeCall, firebaseUser, signOutUser, shakeSos, setShakeSosEnabled, setScreen } = useApp();
   const [name, setName] = useState(profile.displayName);
   const [phone, setPhone] = useState(profile.phone);
-  const [homeAddress, setHomeAddress] = useState(profile.homeAddress || '');
   const [safeWord, setSafeWord] = useState(profile.safeWord);
   const [bloodGroup, setBloodGroup] = useState(profile.bloodGroup);
   const [medicalNotes, setMedicalNotes] = useState(profile.medicalNotes);
   const [fakeCaller, setFakeCaller] = useState('Mom');
   const [fakeDelay, setFakeDelay] = useState(5);
-  const [qrOpen, setQrOpen] = useState(false);
-  const [qrPreviewScan, setQrPreviewScan] = useState(false);
-
-  const primaryContact = [...contacts].sort((a, b) => a.priority - b.priority)[0];
-  const qrPayload = {
-    name: name || profile.displayName,
-    address: homeAddress || profile.homeAddress || 'Address not set',
-    parentName: primaryContact ? `${primaryContact.name} (${primaryContact.relationship})` : 'Parent / Guardian',
-    parentPhone: primaryContact?.phone || phone || '112',
-    blood: bloodGroup || 'Not specified',
-    medical: medicalNotes || 'None listed',
-  };
-
-  if (qrPreviewScan) {
-    return <EmergencyQrScanView payload={qrPayload} onExit={() => setQrPreviewScan(false)} />;
-  }
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -430,40 +411,20 @@ export const UserProfileScreen: React.FC = () => {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setQrOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FAF7FC] cursor-pointer"
-          >
-            <QrCode className="w-3.5 h-3.5 text-[#6E5F7E]" />
-            Emergency ID QR
-          </button>
-          <button
-            type="button"
-            onClick={signOutUser}
-            className="px-5 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] cursor-pointer"
-          >
-            Sign Out
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={signOutUser}
+          className="px-5 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] cursor-pointer"
+        >
+          Sign Out
+        </button>
       </div>
-
-      <EmergencyQrModal
-        open={qrOpen}
-        onClose={() => setQrOpen(false)}
-        payload={qrPayload}
-        onPreviewScan={() => {
-          setQrOpen(false);
-          setQrPreviewScan(true);
-        }}
-      />
 
       <form
         className="pastel-card p-6 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          updateProfile({ displayName: name, phone, homeAddress, safeWord, bloodGroup, medicalNotes });
+          updateProfile({ displayName: name, phone, safeWord, bloodGroup, medicalNotes });
         }}
       >
         <h2 className="font-display text-lg font-semibold text-[#493B59]">Emergency Profile & Preferences</h2>
@@ -485,15 +446,6 @@ export const UserProfileScreen: React.FC = () => {
             <input value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
           </label>
         </div>
-        <label className="block text-xs font-bold text-[#6E5F7E]">
-          Home / Emergency Address (for QR ID)
-          <input
-            value={homeAddress}
-            onChange={(e) => setHomeAddress(e.target.value)}
-            placeholder="Street, area, city"
-            className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm"
-          />
-        </label>
         <label className="block text-xs font-bold text-[#6E5F7E]">
           Emergency Medical Notes
           <textarea rows={2} value={medicalNotes} onChange={(e) => setMedicalNotes(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />

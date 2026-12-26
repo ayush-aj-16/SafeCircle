@@ -288,7 +288,6 @@ const DEFAULT_PROFILE: UserProfileData = {
   displayName: 'SafeCircle Member',
   email: 'demo@safecircle.local',
   phone: '+91 98200 00100',
-  homeAddress: 'University Avenue, Block B, Pune',
   role: 'student',
   accountStatus: 'active',
   safeWord: 'Sunflower',
@@ -338,15 +337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [toast, setToast] = useState<AppContextValue['toast']>(null);
 
-  const [profile, setProfile] = useState<UserProfileData>(() => {
-    try {
-      const savedAddr = localStorage.getItem('safecircle_home_address_v1');
-      if (savedAddr) return { ...DEFAULT_PROFILE, homeAddress: savedAddr };
-    } catch {
-      // ignore
-    }
-    return DEFAULT_PROFILE;
-  });
+  const [profile, setProfile] = useState<UserProfileData>(DEFAULT_PROFILE);
   const [isOnlineReal, setIsOnlineReal] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [simulateLowBattery, setSimulateLowBattery] = useState(false);
@@ -1404,24 +1395,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProfile = useCallback(
     async (patch: Partial<UserProfileData>) => {
       setProfile((prev) => ({ ...prev, ...patch }));
-      if (patch.homeAddress !== undefined) {
-        try {
-          localStorage.setItem('safecircle_home_address_v1', patch.homeAddress);
-        } catch {
-          // ignore
-        }
-      }
       if (firebaseUser && isOnline) {
-        const { homeAddress: _localOnlyAddr, ...firestorePatch } = patch;
-        if (Object.keys(firestorePatch).length > 0) {
-          try {
-            await updateDoc(doc(db, 'users', firebaseUser.uid), {
-              ...firestorePatch,
-              updatedAt: serverTimestamp(),
-            });
-          } catch (err) {
-            logFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
-          }
+        try {
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            ...patch,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          logFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
         }
       }
       showToast('Preferences saved.', 'success');
