@@ -124,6 +124,8 @@ const AppShell: React.FC = () => {
     t,
     voiceAssistEnabled,
     toggleVoiceAssist,
+    voiceSosEnabled,
+    toggleVoiceSos,
     signOutUser,
     quotaExceeded,
     toast,
@@ -377,6 +379,21 @@ const AppShell: React.FC = () => {
               >
                 <Palette className="w-4 h-4 text-[#7456C9]" />
                 <span className="hidden md:inline">{theme === 'light' ? 'Cream' : 'Cloud'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleVoiceSos}
+                aria-pressed={voiceSosEnabled}
+                aria-label={voiceSosEnabled ? 'Turn off Voice SOS' : 'Turn on Voice-activated SOS'}
+                title="Voice SOS (say Help, SOS, Bachao, or your Safe Word)"
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-bold shadow-sm transition-colors cursor-pointer shrink-0 ${
+                  voiceSosEnabled
+                    ? 'bg-[#EB4A6A] border-[#EB4A6A] text-white'
+                    : 'bg-white/90 border-[#F7C2B8] text-[#A8273E] hover:bg-[#FFE8EE]'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">{voiceSosEnabled ? 'Voice SOS: ON' : 'Voice SOS'}</span>
               </button>
               <button
                 type="button"

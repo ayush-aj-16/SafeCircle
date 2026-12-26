@@ -121,6 +121,9 @@ interface AppContextValue {
   t: (key: TranslationKey) => string;
   voiceAssistEnabled: boolean;
   toggleVoiceAssist: () => void;
+  voiceSosEnabled: boolean;
+  voiceSosLastHeard: string;
+  toggleVoiceSos: () => void;
   authReady: boolean;
   firebaseUser: User | null;
   demoMode: boolean;
@@ -321,6 +324,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'en';
   });
   const [voiceAssistEnabled, setVoiceAssistEnabled] = useState(false);
+  const [voiceSosEnabled, setVoiceSosEnabled] = useState(false);
+  const [voiceSosLastHeard, setVoiceSosLastHeard] = useState('');
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [demoMode, setDemoMode] = useState(true);
@@ -1225,6 +1230,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [speakLabel, showToast]);
 
+  const toggleVoiceSos = useCallback(() => {
+    if (voiceSosEnabled) {
+      setVoiceSosEnabled(false);
+      setVoiceSosLastHeard('');
+      showToast('Voice-activated SOS turned off.', 'info');
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => unknown;
+      webkitSpeechRecognition?: new () => unknown;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast(
+        'Voice keyword recognition is not supported in this browser. Use VoiceGuard AI or Shake-to-SOS instead.',
+        'warn',
+      );
+      return;
+    }
+    setVoiceSosEnabled(true);
+    showToast(
+      `Voice SOS active! Say "Help", "SOS", "Bachao", or "${profile.safeWord || 'Sunflower'}" to trigger SOS.`,
+      'success',
+    );
+  }, [voiceSosEnabled, profile.safeWord, showToast]);
+
   // Global Voice Touch Assist listener (must be turned on every session)
   const lastSpokenRef = useRef<{ el: EventTarget | null; ts: number }>({ el: null, ts: 0 });
   useEffect(() => {
@@ -1489,6 +1520,102 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast,
     ],
   );
+
+  // Voice-activated SOS keyword listener (when turned ON by user)
+  useEffect(() => {
+    if (!voiceSosEnabled || activeAlert) return;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        continuous: boolean;
+        interimResults: boolean;
+        lang: string;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        continuous: boolean;
+        interimResults: boolean;
+        lang: string;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    let stopped = false;
+    const rec = new SpeechRec();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+
+    const safeWord = (profile.safeWord || '').trim().toLowerCase();
+    const keywords = ['help', 'sos', 'save me', 'bachao', 'madad', 'मदद', 'बचाओ'];
+    if (safeWord.length >= 3) keywords.push(safeWord);
+
+    rec.onresult = (ev) => {
+      let latest = '';
+      for (let i = 0; i < ev.results.length; i += 1) {
+        latest += ' ' + (ev.results[i]?.[0]?.transcript || '');
+      }
+      const normalized = latest.toLowerCase().trim();
+      setVoiceSosLastHeard(normalized.slice(-60));
+      const matched = keywords.find((kw) => normalized.includes(kw));
+      if (matched) {
+        stopped = true;
+        try {
+          rec.stop();
+        } catch {
+          // ignore
+        }
+        setVoiceSosEnabled(false);
+        triggerEmergency('voiceguard_ai', {
+          detectedClass: `Voice SOS ("${matched}")`,
+          confidence: 0.96,
+          notes: `Triggered hands-free by Voice SOS keyword "${matched}".`,
+        }).catch(() => undefined);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        stopped = true;
+        setVoiceSosEnabled(false);
+        showToast('Microphone permission denied for Voice SOS.', 'error');
+      }
+    };
+
+    rec.onend = () => {
+      if (!stopped && voiceSosEnabled) {
+        try {
+          rec.start();
+        } catch {
+          // ignore restart error
+        }
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      // ignore start error
+    }
+
+    return () => {
+      stopped = true;
+      try {
+        rec.stop();
+      } catch {
+        // ignore stop error
+      }
+    };
+  }, [voiceSosEnabled, activeAlert, language, profile.safeWord, triggerEmergency, showToast]);
 
   const cancelEmergencyAsFalsePositive = useCallback(async () => {
     audioEngine.stopPhoneResponse();
@@ -2522,6 +2649,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     t,
     voiceAssistEnabled,
     toggleVoiceAssist,
+    voiceSosEnabled,
+    voiceSosLastHeard,
+    toggleVoiceSos,
     authReady,
     firebaseUser,
     demoMode,

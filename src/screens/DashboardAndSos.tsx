@@ -773,6 +773,9 @@ export const SosScreen: React.FC = () => {
     setScreen,
     addEvidenceRecord,
     showToast,
+    voiceSosEnabled,
+    voiceSosLastHeard,
+    toggleVoiceSos,
     t,
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);
@@ -1165,6 +1168,26 @@ export const SosScreen: React.FC = () => {
             <p className="text-sm text-[#6E5F7E] max-w-md leading-relaxed">
               Activating SOS triggers your selected phone response, prepares SMS fallback coordinates, and notifies opted-in 1 km safety network members without exposing your identity publicly.
             </p>
+            <div className="flex flex-col items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={toggleVoiceSos}
+                aria-pressed={voiceSosEnabled}
+                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full border text-xs font-display font-bold cursor-pointer transition-all ${
+                  voiceSosEnabled
+                    ? 'bg-[#EB4A6A] border-[#EB4A6A] text-white shadow-[0_8px_20px_-8px_rgba(235,74,106,0.55)]'
+                    : 'bg-white border-[#F2B1BE] text-[#A8273E] hover:bg-[#FFE8EE]'
+                }`}
+              >
+                {voiceSosEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+                {voiceSosEnabled ? 'Voice SOS: ON (Listening for "Help" / "SOS")' : 'Turn On Voice-Activated SOS'}
+              </button>
+              {voiceSosEnabled && voiceSosLastHeard && (
+                <p className="text-[11px] font-mono text-[#6E5F7E]">
+                  Heard: &ldquo;{voiceSosLastHeard}&rdquo;
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="max-w-xl mx-auto space-y-2.5 text-left">
