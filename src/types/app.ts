@@ -278,3 +278,23 @@ export interface FamilyChatMessage {
   readAtIso?: string;
 }
 
+export interface ContactEscalationRecipient {
+  contactId: string;
+  name: string;
+  phone: string;
+  priority: number;
+  status: 'pending' | 'accepted' | 'timed_out' | 'queued';
+  sentAtIso?: string;
+}
+
+export interface ContactEscalationState {
+  active: boolean;
+  completed: boolean;
+  acceptedBy?: string;
+  message: string;
+  currentIndex: number;
+  recipients: ContactEscalationRecipient[];
+  timeoutSeconds: number;
+  remainingSeconds: number;
+}
+

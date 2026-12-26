@@ -64,6 +64,7 @@ import {
 import type {
   AdminUserDirectoryRow,
   CampusIncidentItem,
+  ContactEscalationState,
   EmergencyAlertItem,
   EmergencyHistoryItem,
   EvidenceRecordItem,
@@ -249,6 +250,12 @@ interface AppContextValue {
   sendFamilyChatMessage: (sender: 'user' | 'parent', text: string) => void;
   markFamilyChatRead: (viewer: 'user' | 'parent') => void;
 
+  // Priority Contact Escalation (1st person -> 2nd person if not accepted)
+  contactEscalation: ContactEscalationState | null;
+  startPriorityEscalation: (message: string, timeoutSeconds?: number) => void;
+  acceptPriorityEscalation: () => void;
+  escalateToNextContactNow: () => void;
+
   // VoiceGuard
   voiceGuard: VoiceGuardMetrics;
   toggleVoiceGuard: (enable: boolean) => Promise<void>;
@@ -423,6 +430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     ];
   });
+  const [contactEscalation, setContactEscalation] = useState<ContactEscalationState | null>(null);
 
   const [voiceGuard, setVoiceGuard] = useState<VoiceGuardMetrics>({
     active: false,
@@ -708,6 +716,126 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return changed ? next : prev;
     });
   }, []);
+
+  const startPriorityEscalation = useCallback(
+    (message: string, timeoutSeconds = 20) => {
+      const ordered = [...contacts].sort((a, b) => a.priority - b.priority);
+      if (ordered.length === 0) {
+        showToast('Add at least one Trusted Contact for priority escalation.', 'warn');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const recipients = ordered.map((c, idx) => ({
+        contactId: c.id,
+        name: c.name,
+        phone: c.phone,
+        priority: c.priority,
+        status: (idx === 0 ? 'pending' : 'queued') as 'pending' | 'queued',
+        ...(idx === 0 ? { sentAtIso: nowIso } : {}),
+      }));
+      setContactEscalation({
+        active: true,
+        completed: false,
+        message,
+        currentIndex: 0,
+        recipients,
+        timeoutSeconds,
+        remainingSeconds: timeoutSeconds,
+      });
+      showToast(`Sent to Priority #1 (${ordered[0].name}). Waiting ${timeoutSeconds}s for acceptance…`, 'info');
+    },
+    [contacts, showToast],
+  );
+
+  const acceptPriorityEscalation = useCallback(() => {
+    setContactEscalation((prev) => {
+      if (!prev || !prev.active) return prev;
+      const current = prev.recipients[prev.currentIndex];
+      const updated = prev.recipients.map((r, idx) =>
+        idx === prev.currentIndex ? { ...r, status: 'accepted' as const } : r,
+      );
+      if (current) {
+        showToast(`${current.name} (Priority #${current.priority}) accepted the alert!`, 'success');
+      }
+      return {
+        ...prev,
+        active: false,
+        completed: true,
+        acceptedBy: current?.name,
+        recipients: updated,
+        remainingSeconds: 0,
+      };
+    });
+  }, [showToast]);
+
+  const escalateToNextContactNow = useCallback(() => {
+    setContactEscalation((prev) => {
+      if (!prev || !prev.active) return prev;
+      const nextIndex = prev.currentIndex + 1;
+      const nowIso = new Date().toISOString();
+      const updated = prev.recipients.map((r, idx) => {
+        if (idx === prev.currentIndex) return { ...r, status: 'timed_out' as const };
+        if (idx === nextIndex) return { ...r, status: 'pending' as const, sentAtIso: nowIso };
+        return r;
+      });
+      if (nextIndex >= prev.recipients.length) {
+        showToast('All priority contacts were notified without acceptance.', 'warn');
+        return {
+          ...prev,
+          active: false,
+          completed: true,
+          recipients: updated,
+          remainingSeconds: 0,
+        };
+      }
+      const nextPerson = prev.recipients[nextIndex];
+      showToast(
+        `No response from #${prev.recipients[prev.currentIndex].priority} — escalated to #${nextPerson.priority} (${nextPerson.name})!`,
+        'warn',
+      );
+      return {
+        ...prev,
+        currentIndex: nextIndex,
+        recipients: updated,
+        remainingSeconds: prev.timeoutSeconds,
+      };
+    });
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!contactEscalation?.active) return;
+    const id = window.setInterval(() => {
+      setContactEscalation((prev) => {
+        if (!prev || !prev.active) return prev;
+        if (prev.remainingSeconds > 1) {
+          return { ...prev, remainingSeconds: prev.remainingSeconds - 1 };
+        }
+        const nextIndex = prev.currentIndex + 1;
+        const nowIso = new Date().toISOString();
+        const updated = prev.recipients.map((r, idx) => {
+          if (idx === prev.currentIndex) return { ...r, status: 'timed_out' as const };
+          if (idx === nextIndex) return { ...r, status: 'pending' as const, sentAtIso: nowIso };
+          return r;
+        });
+        if (nextIndex >= prev.recipients.length) {
+          showToast('All priority contacts were notified without acceptance.', 'warn');
+          return { ...prev, active: false, completed: true, recipients: updated, remainingSeconds: 0 };
+        }
+        const nextPerson = prev.recipients[nextIndex];
+        showToast(
+          `No response from #${prev.recipients[prev.currentIndex].priority} — sent to #${nextPerson.priority} (${nextPerson.name})!`,
+          'warn',
+        );
+        return {
+          ...prev,
+          currentIndex: nextIndex,
+          recipients: updated,
+          remainingSeconds: prev.timeoutSeconds,
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [contactEscalation?.active, showToast]);
 
   useEffect(() => {
     const touchActivity = () => {
@@ -2490,6 +2618,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     familyChatMessages,
     sendFamilyChatMessage,
     markFamilyChatRead,
+    contactEscalation,
+    startPriorityEscalation,
+    acceptPriorityEscalation,
+    escalateToNextContactNow,
     voiceGuard,
     toggleVoiceGuard,
     updateVoiceGuardSettings,

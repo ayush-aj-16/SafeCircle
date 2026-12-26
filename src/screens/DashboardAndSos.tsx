@@ -78,6 +78,10 @@ export const DashboardScreen: React.FC = () => {
     familyChatMessages,
     sendFamilyChatMessage,
     markFamilyChatRead,
+    contactEscalation,
+    startPriorityEscalation,
+    acceptPriorityEscalation,
+    escalateToNextContactNow,
     t,
   } = useApp();
   const [chatDraft, setChatDraft] = useState('');
@@ -569,12 +573,75 @@ export const DashboardScreen: React.FC = () => {
             const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
             const urgentMsg = `I don’t feel safe right now and need your help. Please call me as soon as you receive this. My current or last known location is: ${mapsUrl}. If you can’t reach me, please contact emergency services.`;
             sendFamilyChatMessage('user', urgentMsg);
+            startPriorityEscalation(urgentMsg, 15);
           }}
           className="w-full py-3 px-4 rounded-2xl pastel-btn-sos text-xs font-display font-bold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(235,74,106,0.55)] cursor-pointer"
         >
           <AlertOctagon className="w-4 h-4 shrink-0" />
-          Send Urgent Preloaded Message: &ldquo;I don&rsquo;t feel safe right now…&rdquo;
+          Send Urgent Preloaded Message (Priority #1 → #2 Escalation)
         </button>
+
+        {contactEscalation && (
+          <div className="rounded-2xl border border-[#F3D5A3] bg-[#FFF8EB] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-display text-xs font-bold text-[#6B4B16]">
+                {contactEscalation.active
+                  ? `Priority Escalation Active · Waiting ${contactEscalation.remainingSeconds}s`
+                  : contactEscalation.acceptedBy
+                    ? `Accepted by ${contactEscalation.acceptedBy}`
+                    : 'Priority Escalation Finished'}
+              </p>
+              {contactEscalation.active && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={acceptPriorityEscalation}
+                    className="px-3 py-1 rounded-full bg-[#2D8A64] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Mark Accepted
+                  </button>
+                  <button
+                    type="button"
+                    onClick={escalateToNextContactNow}
+                    className="px-3 py-1 rounded-full bg-[#E64560] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    No Response → Send to Next
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {contactEscalation.recipients.map((rec) => (
+                <div
+                  key={rec.contactId}
+                  className={`rounded-xl border p-2.5 text-[11px] space-y-0.5 ${
+                    rec.status === 'accepted'
+                      ? 'bg-[#E4F5EA] border-[#8AD1AE] text-[#1E5C41]'
+                      : rec.status === 'pending'
+                        ? 'bg-white border-[#6F53C4] text-[#493B59]'
+                        : rec.status === 'timed_out'
+                          ? 'bg-[#FFE3DC] border-[#F5B7AC] text-[#9C3325]'
+                          : 'bg-white/70 border-[#EFE4EE] text-[#8A7B99]'
+                  }`}
+                >
+                  <p className="font-bold truncate">
+                    #{rec.priority} {rec.name}
+                  </p>
+                  <p className="font-mono text-[10px]">{rec.phone}</p>
+                  <p className="font-bold uppercase text-[10px]">
+                    {rec.status === 'pending'
+                      ? `Waiting (${contactEscalation.remainingSeconds}s)`
+                      : rec.status === 'accepted'
+                        ? 'Accepted'
+                        : rec.status === 'timed_out'
+                          ? 'Not Accepted · Escalated'
+                          : 'Queued Next'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1 rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-3.5">
           {familyChatMessages.map((msg) => {
