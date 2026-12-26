@@ -573,9 +573,25 @@ export const UserProfileScreen: React.FC = () => {
           </PastelIconOrb>
           Schedule Fake Incoming Call
         </h2>
+        <div className="flex flex-wrap gap-2">
+          {['Mom', 'Dad', 'Campus Security'].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setFakeCaller(preset)}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                fakeCaller === preset
+                  ? 'bg-[#F1E9FF] border-[#CDB7FA] text-[#5B41A8]'
+                  : 'bg-white border-[#EFE4EE] text-[#6E5F7E]'
+              }`}
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-3 items-center">
           <input value={fakeCaller} onChange={(e) => setFakeCaller(e.target.value)} placeholder="Caller name" className="pastel-input px-3.5 py-2 text-xs" />
-          <input type="number" min={1} max={120} value={fakeDelay} onChange={(e) => setFakeDelay(Number(e.target.value))} className="w-24 pastel-input px-3.5 py-2 text-xs tabular-nums" />
+          <input type="number" min={0} max={120} value={fakeDelay} onChange={(e) => setFakeDelay(Number(e.target.value))} className="w-24 pastel-input px-3.5 py-2 text-xs tabular-nums" />
           <span className="text-xs font-semibold text-[#6E5F7E]">sec delay</span>
           <button
             type="button"
@@ -583,6 +599,13 @@ export const UserProfileScreen: React.FC = () => {
             className="px-5 py-2 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
           >
             Schedule Fake Call
+          </button>
+          <button
+            type="button"
+            onClick={() => scheduleFakeCall(fakeCaller || 'Mom', 'Mobile · Safe Exit', 0)}
+            className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FAF7FC] cursor-pointer"
+          >
+            Call Now (0s)
           </button>
         </div>
       </div>
