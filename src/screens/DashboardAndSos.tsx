@@ -4,14 +4,19 @@ import {
   Battery,
   BatteryCharging,
   Bell,
+  CheckCheck,
   CheckCircle2,
+  Clock,
   Compass,
+  ExternalLink,
+  Hospital,
   MapPin,
   Mic,
   Navigation,
   PhoneCall,
   RefreshCw,
   Route,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Users,
@@ -25,6 +30,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { MEDIA_ASSETS } from '../data/demoData';
 import { buildSmsFallbackHref } from '../lib/offlineQueue';
+import { haversineMeters } from '../lib/safetyMath';
 import { audioEngine } from '../lib/audioEngine';
 import { PastelIconOrb } from '../components/PastelDecor';
 import { ShakeSosCard } from '../components/ShakeSosCard';
@@ -44,6 +50,7 @@ export const DashboardScreen: React.FC = () => {
     activeJourney,
     voiceGuard,
     contacts,
+    safePlaces,
     history,
     notifications,
     respondNotification,
@@ -53,7 +60,20 @@ export const DashboardScreen: React.FC = () => {
     setShakeSosEnabled,
     demoMode,
     firebaseUser,
+    parentMessages,
   } = useApp();
+
+  const nearestHospital = safePlaces
+    .filter((p) => p.type === 'hospital')
+    .map((p) => ({ ...p, dist: haversineMeters(location, p) }))
+    .sort((a, b) => a.dist - b.dist)[0];
+
+  const nearestPolice = safePlaces
+    .filter((p) => p.type === 'police')
+    .map((p) => ({ ...p, dist: haversineMeters(location, p) }))
+    .sort((a, b) => a.dist - b.dist)[0];
+
+  const formatDist = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 
   const nearbyAlert = notifications.find((n) => n.kind === 'nearby_distress' && n.responseAction === 'none');
   const rawName =
@@ -332,6 +352,143 @@ export const DashboardScreen: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Nearby Hospital & Police Station + Parent Alert Read Receipts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="pastel-card p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-[#493B59] flex items-center gap-2.5">
+              <PastelIconOrb tone="peach" size="sm">
+                <Hospital className="w-4 h-4" />
+              </PastelIconOrb>
+              Nearby Hospital &amp; Police Station
+            </h2>
+            <button
+              type="button"
+              onClick={() => setScreen('safespot')}
+              className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+            >
+              All SafeSpots
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {[
+              {
+                label: 'Nearest Hospital',
+                item: nearestHospital,
+                icon: Hospital,
+                tone: 'bg-[#FFF3EF] border-[#F8D6CC]',
+                mapsQuery: 'hospital',
+                fallbackPhone: '108',
+              },
+              {
+                label: 'Nearest Police Station',
+                item: nearestPolice,
+                icon: Shield,
+                tone: 'bg-[#F3EEFF] border-[#DFD2FA]',
+                mapsQuery: 'police+station',
+                fallbackPhone: '112',
+              },
+            ].map((entry) => {
+              const Icon = entry.icon;
+              const mapsHref = entry.item && entry.item.dist <= 15000
+                ? `https://www.google.com/maps/dir/?api=1&destination=${entry.item.lat},${entry.item.lng}`
+                : `https://www.google.com/maps/search/${entry.mapsQuery}/@${location.lat},${location.lng},15z`;
+              return (
+                <div key={entry.label} className={`rounded-2xl border p-3.5 space-y-2 ${entry.tone}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Icon className="w-4 h-4 text-[#493B59] shrink-0" />
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-[#6E5F7E]">{entry.label}</p>
+                        <p className="text-sm font-bold text-[#493B59]">
+                          {entry.item ? entry.item.name : `Local ${entry.label}`}
+                        </p>
+                      </div>
+                    </div>
+                    {entry.item && (
+                      <span className="text-xs font-mono font-bold text-[#493B59] shrink-0">
+                        {formatDist(entry.item.dist)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <a
+                      href={`tel:${entry.item?.phone?.split('/')[0]?.trim() || entry.fallbackPhone}`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E5DCE9] font-bold text-[#493B59] hover:bg-[#FFF6FA]"
+                    >
+                      <PhoneCall className="w-3 h-3" />
+                      Call {entry.item?.phone || entry.fallbackPhone}
+                    </a>
+                    <a
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E5DCE9] font-bold text-[#6F53C4] hover:bg-[#F3EEFF]"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Directions
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="pastel-card p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-[#493B59] flex items-center gap-2.5">
+              <PastelIconOrb tone="mint" size="sm">
+                <CheckCheck className="w-4 h-4" />
+              </PastelIconOrb>
+              Parent Alert Messages &amp; Read Status
+            </h2>
+            <button
+              type="button"
+              onClick={() => setScreen('battery')}
+              className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+            >
+              Test Alerts
+            </button>
+          </div>
+
+          {parentMessages.length === 0 ? (
+            <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4 text-xs text-[#6E5F7E] leading-relaxed">
+              No automated parent alerts sent yet. Messages are sent automatically when battery drops below 10%, location is turned off/unavailable, or after 12 hours of inactivity—and you&apos;ll see here whether your parent has read them.
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+              {parentMessages.slice(0, 5).map((m) => (
+                <div key={m.id} className="rounded-2xl border border-[#EFE4EE] bg-white p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-[#493B59]">{m.title}</p>
+                    {m.readByParent ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E4F5EA] text-[#1E5C41] text-[11px] font-bold shrink-0">
+                        <CheckCheck className="w-3 h-3" />
+                        Read by Parent
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF1D9] text-[#9E6716] text-[11px] font-bold shrink-0">
+                        <Clock className="w-3 h-3" />
+                        Unread ({m.deliveryStatus === 'queued_offline' ? 'Queued' : 'Sent'})
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#6E5F7E] leading-relaxed">{m.body}</p>
+                  <p className="text-[11px] text-[#8A7B99]">
+                    Sent {new Date(m.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {m.readByParent && m.readAtIso
+                      ? ` · Read ${new Date(m.readAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Bottom 2-column Summary: Trusted Contacts & Recent History */}

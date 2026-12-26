@@ -463,6 +463,43 @@ export const SafeSpotScreen: React.FC = () => {
         </form>
       )}
 
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <a
+          href={`https://www.google.com/maps/search/hospital/@${location.lat},${location.lng},15z`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-2xl border border-[#F8D6CC] bg-[#FFF4F0] p-4 flex items-center justify-between gap-3 hover:brightness-97 transition"
+        >
+          <div className="flex items-center gap-3">
+            <PastelIconOrb tone="peach" size="sm">
+              <Hospital className="w-4 h-4" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-sm font-bold text-[#493B59]">Find Nearest Hospital</p>
+              <p className="text-xs text-[#6E5F7E]">Open live hospitals near your current GPS coordinates</p>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-[#6F53C4] shrink-0">Open Maps →</span>
+        </a>
+        <a
+          href={`https://www.google.com/maps/search/police+station/@${location.lat},${location.lng},15z`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-2xl border border-[#DFD2FA] bg-[#F3EEFF] p-4 flex items-center justify-between gap-3 hover:brightness-97 transition"
+        >
+          <div className="flex items-center gap-3">
+            <PastelIconOrb tone="lavender" size="sm">
+              <Shield className="w-4 h-4" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-sm font-bold text-[#493B59]">Find Nearest Police Station</p>
+              <p className="text-xs text-[#6E5F7E]">Open live police stations near your current GPS coordinates</p>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-[#6F53C4] shrink-0">Open Maps →</span>
+        </a>
+      </div>
+
       <div className="flex flex-wrap gap-1.5 p-1.5 rounded-full bg-white/80 border border-white shadow-sm w-fit">
         {tabs.map((t) => (
           <button

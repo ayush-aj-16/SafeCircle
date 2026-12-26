@@ -140,6 +140,9 @@ export const GuardianDashboardScreen: React.FC = () => {
     setGuardianSessionActive,
     setScreen,
     showToast,
+    parentMessages,
+    markParentMessageRead,
+    markAllParentMessagesRead,
   } = useApp();
 
   const activeWards = useMemo(
@@ -531,6 +534,52 @@ export const GuardianDashboardScreen: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              <div className="pastel-card p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-sm font-semibold text-[#493B59]">
+                    Automated Alert Messages ({parentMessages.filter((m) => !m.readByParent).length} unread)
+                  </h2>
+                  {parentMessages.some((m) => !m.readByParent) && (
+                    <button
+                      type="button"
+                      onClick={() => markAllParentMessagesRead(selected?.guardianName || 'Parent / Guardian')}
+                      className="text-[11px] font-bold text-[#287D58] hover:underline cursor-pointer"
+                    >
+                      Mark All Read
+                    </button>
+                  )}
+                </div>
+                {parentMessages.length === 0 ? (
+                  <p className="text-xs text-[#6E5F7E]">
+                    No automated battery, location-loss, or 12h inactivity alerts received yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                    {parentMessages.slice(0, 6).map((m) => (
+                      <div key={m.id} className="rounded-2xl border border-[#EFE4EE] bg-[#FFFCFE] p-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-[#493B59]">{m.title}</p>
+                          {m.readByParent ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E4F5EA] text-[#1E5C41]">
+                              Read
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => markParentMessageRead(m.id, selected?.guardianName || 'Parent / Guardian')}
+                              className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#6F53C4] text-white cursor-pointer"
+                            >
+                              Mark as Read
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#6E5F7E] leading-relaxed">{m.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div className="pastel-card p-5 space-y-3">
                 <h2 className="font-display text-sm font-semibold text-[#493B59]">Link Another Member</h2>

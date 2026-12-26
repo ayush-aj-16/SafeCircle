@@ -254,3 +254,17 @@ export interface GuardianLinkItem {
   createdAtIso: string;
 }
 
+export type ParentAlertTrigger = 'low_battery_10' | 'location_lost' | 'inactivity_12h' | 'manual';
+
+export interface ParentMessageItem {
+  id: string;
+  trigger: ParentAlertTrigger;
+  title: string;
+  body: string;
+  createdAtIso: string;
+  deliveryStatus: 'sent' | 'queued_offline';
+  readByParent: boolean;
+  readAtIso?: string;
+  readByGuardianName?: string;
+}
+

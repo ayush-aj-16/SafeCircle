@@ -547,6 +547,8 @@ export const BatteryNetworkScreen: React.FC = () => {
     setSimulateOffline,
     simulateLowBattery,
     setSimulateLowBattery,
+    simulateCriticalBattery,
+    setSimulateCriticalBattery,
     lowBatteryWarningActive,
     offlineWarningActive,
     batteryPercent,
@@ -559,6 +561,8 @@ export const BatteryNetworkScreen: React.FC = () => {
     retryOfflineQueue,
     removeFromOfflineQueue,
     showToast,
+    triggerLocationLostDemo,
+    triggerInactivity12hDemo,
   } = useApp();
   const [copiedLastLoc, setCopiedLastLoc] = useState(false);
 
@@ -703,6 +707,51 @@ export const BatteryNetworkScreen: React.FC = () => {
           >
             {simulateLowBattery ? 'Restore Battery Level' : 'Simulate Low Battery'}
           </button>
+        </div>
+
+        <div className="pt-4 border-t border-[#F3E8F1] flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#493B59]">Simulate Critical Battery (&lt; 10%)</h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              Drops simulated battery to 8% and automatically sends an alert message to Parent / Guardian.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSimulateCriticalBattery(!simulateCriticalBattery)}
+            className={`px-5 py-2 rounded-full text-xs font-bold cursor-pointer border ${
+              simulateCriticalBattery
+                ? 'pastel-btn-sos border-transparent'
+                : 'bg-white border-[#EFE4EE] text-[#493B59]'
+            }`}
+          >
+            {simulateCriticalBattery ? 'Restore Battery (>10%)' : 'Simulate <10% Battery'}
+          </button>
+        </div>
+
+        <div className="pt-4 border-t border-[#F3E8F1] flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#493B59]">Test Parent Alert Triggers</h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              Trigger the location-unavailable or 12-hour inactivity parent alert messages for live demos.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={triggerLocationLostDemo}
+              className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FFF1D9] cursor-pointer"
+            >
+              Simulate Location Lost
+            </button>
+            <button
+              type="button"
+              onClick={triggerInactivity12hDemo}
+              className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#F3EEFF] cursor-pointer"
+            >
+              Simulate 12h Inactivity
+            </button>
+          </div>
         </div>
 
         <div className="pt-4 border-t border-[#F3E8F1] space-y-2">

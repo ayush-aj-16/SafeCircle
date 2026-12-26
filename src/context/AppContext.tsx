@@ -71,6 +71,8 @@ import type {
   JourneyItem,
   NotificationItem,
   OperationalMode,
+  ParentAlertTrigger,
+  ParentMessageItem,
   PhoneResponseMode,
   SafePlaceItem,
   SafetyReportItem,
@@ -136,6 +138,8 @@ interface AppContextValue {
   setSimulateOffline: (v: boolean) => void;
   simulateLowBattery: boolean;
   setSimulateLowBattery: (v: boolean) => void;
+  simulateCriticalBattery: boolean;
+  setSimulateCriticalBattery: (v: boolean) => void;
   lowBatteryWarningActive: boolean;
   offlineWarningActive: boolean;
   batteryPercent: number;
@@ -223,6 +227,15 @@ interface AppContextValue {
   syncStatusToGuardians: () => Promise<void>;
   refreshMonitoredWards: () => Promise<void>;
 
+  // Automated Parent / Guardian Alert Messages & Read Receipts
+  parentMessages: ParentMessageItem[];
+  lastActiveAtIso: string;
+  sendParentMessage: (trigger: ParentAlertTrigger, title: string, body: string) => void;
+  markParentMessageRead: (id: string, guardianName?: string) => void;
+  markAllParentMessagesRead: (guardianName?: string) => void;
+  triggerLocationLostDemo: () => void;
+  triggerInactivity12hDemo: () => void;
+
   // VoiceGuard
   voiceGuard: VoiceGuardMetrics;
   toggleVoiceGuard: (enable: boolean) => Promise<void>;
@@ -291,6 +304,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isOnlineReal, setIsOnlineReal] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [simulateLowBattery, setSimulateLowBattery] = useState(false);
+  const [simulateCriticalBattery, setSimulateCriticalBattery] = useState(false);
   const [batteryPercentReal, setBatteryPercentReal] = useState(78);
   const [batteryChargingReal, setBatteryChargingReal] = useState(false);
   const [location, setLocation] = useState<{ lat: number; lng: number; source: 'gps' | 'demo_reference'; accuracyMeters: number }>({
@@ -343,6 +357,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [adminUsers, setAdminUsers] = useState<AdminUserDirectoryRow[]>(SAMPLE_ADMIN_USERS);
   const [wardGuardianLinks, setWardGuardianLinks] = useState<GuardianLinkItem[]>(SAMPLE_GUARDIAN_LINKS);
   const [monitoredWards, setMonitoredWards] = useState<GuardianLinkItem[]>(SAMPLE_GUARDIAN_LINKS);
+  const [parentMessages, setParentMessages] = useState<ParentMessageItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('safecircle_parent_messages_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as ParentMessageItem[];
+      }
+    } catch {
+      // ignore invalid cache
+    }
+    return [];
+  });
+  const [lastActiveAtIso, setLastActiveAtIso] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('safecircle_last_active_iso_v1');
+      if (saved && !Number.isNaN(Date.parse(saved))) return saved;
+    } catch {
+      // ignore storage error
+    }
+    return new Date().toISOString();
+  });
 
   const [voiceGuard, setVoiceGuard] = useState<VoiceGuardMetrics>({
     active: false,
@@ -381,8 +416,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const shakeCountdownRef = useRef<number | null>(null);
   const shakePendingNotesRef = useRef<string>('Triggered by sustained multi-shake gesture.');
 
-  const batteryPercent = simulateLowBattery ? 12 : batteryPercentReal;
-  const batteryCharging = simulateLowBattery ? false : batteryChargingReal;
+  const batteryPercent = simulateCriticalBattery ? 8 : simulateLowBattery ? 12 : batteryPercentReal;
+  const batteryCharging = simulateCriticalBattery || simulateLowBattery ? false : batteryChargingReal;
   const isOnline = isOnlineReal && !simulateOffline;
   const lowBatteryWarningActive = batteryPercent <= 20 && !batteryCharging;
   const offlineWarningActive = !isOnline;
@@ -574,6 +609,212 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     prevOfflineRef.current = offlineWarningActive;
   }, [offlineWarningActive, lastKnownLocation, profile.uid, showToast]);
+
+  // Persist parent alert messages and track user activity
+  useEffect(() => {
+    try {
+      localStorage.setItem('safecircle_parent_messages_v1', JSON.stringify(parentMessages.slice(0, 30)));
+    } catch {
+      // ignore storage error
+    }
+  }, [parentMessages]);
+
+  useEffect(() => {
+    const touchActivity = () => {
+      const nowIso = new Date().toISOString();
+      setLastActiveAtIso(nowIso);
+      try {
+        localStorage.setItem('safecircle_last_active_iso_v1', nowIso);
+      } catch {
+        // ignore storage error
+      }
+    };
+    touchActivity();
+    window.addEventListener('pointerdown', touchActivity, { passive: true });
+    window.addEventListener('keydown', touchActivity, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', touchActivity);
+      window.removeEventListener('keydown', touchActivity);
+    };
+  }, [screen]);
+
+  const sendParentMessage = useCallback(
+    (trigger: ParentAlertTrigger, title: string, body: string) => {
+      const entry: ParentMessageItem = {
+        id: `pm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        trigger,
+        title,
+        body,
+        createdAtIso: new Date().toISOString(),
+        deliveryStatus: isOnline ? 'sent' : 'queued_offline',
+        readByParent: false,
+      };
+      setParentMessages((prev) => [entry, ...prev].slice(0, 30));
+      setNotifications((prev) => [
+        {
+          id: `n-pm-${Date.now()}`,
+          recipientId: profile.uid,
+          kind: 'system',
+          title: `Parent Alert Sent: ${title}`,
+          body,
+          read: false,
+          responseAction: 'none',
+          createdAtIso: entry.createdAtIso,
+        },
+        ...prev,
+      ]);
+      showToast(`Message sent to parent: ${title}`, 'warn');
+
+      if (firebaseUser && isOnline) {
+        wardGuardianLinks
+          .filter((l) => l.status !== 'revoked' && l.id !== 'SC-7K4M9P')
+          .forEach((link) => {
+            updateDoc(doc(db, 'guardian_links', link.id), {
+              batteryPercent,
+              batteryCharging,
+              networkStatus: operationalMode,
+              lastLat: lastKnownLocation.lat,
+              lastLng: lastKnownLocation.lng,
+              updatedAt: serverTimestamp(),
+            }).catch((err) => logFirestoreError(err, OperationType.UPDATE, `guardian_links/${link.id}`));
+          });
+      }
+    },
+    [
+      isOnline,
+      profile.uid,
+      showToast,
+      firebaseUser,
+      wardGuardianLinks,
+      batteryPercent,
+      batteryCharging,
+      operationalMode,
+      lastKnownLocation.lat,
+      lastKnownLocation.lng,
+    ],
+  );
+
+  const markParentMessageRead = useCallback(
+    (id: string, guardianName = 'Parent / Guardian') => {
+      const nowIso = new Date().toISOString();
+      setParentMessages((prev) =>
+        prev.map((m) =>
+          m.id === id ? { ...m, readByParent: true, readAtIso: m.readAtIso || nowIso, readByGuardianName: guardianName } : m,
+        ),
+      );
+      showToast('Marked as read — user can now see the read receipt.', 'success');
+    },
+    [showToast],
+  );
+
+  const markAllParentMessagesRead = useCallback(
+    (guardianName = 'Parent / Guardian') => {
+      const nowIso = new Date().toISOString();
+      setParentMessages((prev) =>
+        prev.map((m) =>
+          m.readByParent ? m : { ...m, readByParent: true, readAtIso: nowIso, readByGuardianName: guardianName },
+        ),
+      );
+      showToast('All parent alert messages marked as read.', 'success');
+    },
+    [showToast],
+  );
+
+  // 1. Critical battery (< 10%) -> automatically alert parent
+  const prevCriticalBatteryRef = useRef(false);
+  useEffect(() => {
+    const isCritical = batteryPercent < 10 && !batteryCharging;
+    if (isCritical && !prevCriticalBatteryRef.current) {
+      const coordText = `${lastKnownLocation.lat.toFixed(4)}, ${lastKnownLocation.lng.toFixed(4)}`;
+      sendParentMessage(
+        'low_battery_10',
+        `Critical Battery (${batteryPercent}%)`,
+        `${profile.displayName}'s phone battery dropped below 10% (${batteryPercent}%). Last known location: ${coordText}.`,
+      );
+    }
+    prevCriticalBatteryRef.current = isCritical;
+  }, [batteryPercent, batteryCharging, lastKnownLocation.lat, lastKnownLocation.lng, profile.displayName, sendParentMessage]);
+
+  // 2. Location turned off suddenly or GPS unavailable for sustained duration -> alert parent
+  const prevLocationConsentRef = useRef(profile.locationConsentGranted);
+  const locationLostTimerRef = useRef<number | null>(null);
+  const locationUnavailableSentRef = useRef(false);
+
+  useEffect(() => {
+    if (prevLocationConsentRef.current && !profile.locationConsentGranted) {
+      const coordText = `${lastKnownLocation.lat.toFixed(4)}, ${lastKnownLocation.lng.toFixed(4)}`;
+      sendParentMessage(
+        'location_lost',
+        'Location Visibility Turned Off',
+        `${profile.displayName}'s location sharing was suddenly turned off. Last known coordinates: ${coordText}.`,
+      );
+    }
+    prevLocationConsentRef.current = profile.locationConsentGranted;
+  }, [profile.locationConsentGranted, profile.displayName, lastKnownLocation.lat, lastKnownLocation.lng, sendParentMessage]);
+
+  useEffect(() => {
+    if (locationLostTimerRef.current) {
+      window.clearTimeout(locationLostTimerRef.current);
+      locationLostTimerRef.current = null;
+    }
+    if (!locationError) {
+      locationUnavailableSentRef.current = false;
+      return;
+    }
+    if (!locationUnavailableSentRef.current) {
+      locationLostTimerRef.current = window.setTimeout(() => {
+        locationUnavailableSentRef.current = true;
+        const coordText = `${lastKnownLocation.lat.toFixed(4)}, ${lastKnownLocation.lng.toFixed(4)}`;
+        sendParentMessage(
+          'location_lost',
+          'Location Not Visible',
+          `${profile.displayName}'s live GPS location has been unavailable. Last known coordinates: ${coordText}.`,
+        );
+      }, 20000);
+    }
+    return () => {
+      if (locationLostTimerRef.current) window.clearTimeout(locationLostTimerRef.current);
+    };
+  }, [locationError, profile.displayName, lastKnownLocation.lat, lastKnownLocation.lng, sendParentMessage]);
+
+  // 3. Inactive for 12 hours -> alert parent
+  const inactivitySentForIsoRef = useRef<string | null>(null);
+  useEffect(() => {
+    const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+    const checkInactivity = () => {
+      const elapsed = Date.now() - new Date(lastActiveAtIso).getTime();
+      if (elapsed >= TWELVE_HOURS_MS && inactivitySentForIsoRef.current !== lastActiveAtIso) {
+        inactivitySentForIsoRef.current = lastActiveAtIso;
+        const coordText = `${lastKnownLocation.lat.toFixed(4)}, ${lastKnownLocation.lng.toFixed(4)}`;
+        sendParentMessage(
+          'inactivity_12h',
+          'Inactive for 12 Hours',
+          `${profile.displayName} has not been active for 12 hours. Last known location: ${coordText}.`,
+        );
+      }
+    };
+    checkInactivity();
+    const id = window.setInterval(checkInactivity, 60000);
+    return () => window.clearInterval(id);
+  }, [lastActiveAtIso, profile.displayName, lastKnownLocation.lat, lastKnownLocation.lng, sendParentMessage]);
+
+  const triggerLocationLostDemo = useCallback(() => {
+    const coordText = `${lastKnownLocation.lat.toFixed(4)}, ${lastKnownLocation.lng.toFixed(4)}`;
+    sendParentMessage(
+      'location_lost',
+      'Location Visibility Lost',
+      `${profile.displayName}'s location turned off or became unavailable. Last known coordinates: ${coordText}.`,
+    );
+  }, [lastKnownLocation.lat, lastKnownLocation.lng, profile.displayName, sendParentMessage]);
+
+  const triggerInactivity12hDemo = useCallback(() => {
+    const coordText = `${lastKnownLocation.lat.toFixed(4)}, ${lastKnownLocation.lng.toFixed(4)}`;
+    sendParentMessage(
+      'inactivity_12h',
+      'Inactive for 12 Hours',
+      `${profile.displayName} has not been active since 12 hours. Last known location: ${coordText}.`,
+    );
+  }, [lastKnownLocation.lat, lastKnownLocation.lng, profile.displayName, sendParentMessage]);
 
   const refreshGpsLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -1993,6 +2234,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSimulateOffline,
     simulateLowBattery,
     setSimulateLowBattery,
+    simulateCriticalBattery,
+    setSimulateCriticalBattery,
     lowBatteryWarningActive,
     offlineWarningActive,
     batteryPercent,
@@ -2054,6 +2297,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     acknowledgeWardAlert,
     syncStatusToGuardians,
     refreshMonitoredWards,
+    parentMessages,
+    lastActiveAtIso,
+    sendParentMessage,
+    markParentMessageRead,
+    markAllParentMessagesRead,
+    triggerLocationLostDemo,
+    triggerInactivity12hDemo,
     voiceGuard,
     toggleVoiceGuard,
     updateVoiceGuardSettings,

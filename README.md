@@ -13,6 +13,8 @@ A full-stack, mobile-first AI-powered women safety platform combining **SafeRout
 | **Database & Auth** | Firebase Authentication (Google Sign-In) + Cloud Firestore with hardened rules (`firestore.rules`) |
 | **Maps & Routing** | `@vis.gl/react-google-maps` (`AdvancedMarker`, Routes/Polyline overlays, `DEMO_MAP_ID`, offline coordinate plot fallback), Haversine distance, Dijkstra weighted corridor scoring (`src/lib/safetyMath.ts`) |
 | **On-Device Audio & SOS** | Browser Web Audio API distress detector prototype (`src/lib/audioEngine.ts`), configurable alarm/vibration/silent response, DeviceMotion Shake-to-SOS, Fake Call screen |
+| **Parent Alerts & Read Receipts** | Automated Guardian alert messages for `<10%` battery, sudden location off/loss, and 12-hour inactivity, with `Read by Parent` / `Unread` status tracking (`src/context/AppContext.tsx`, `src/screens/GuardianScreens.tsx`) |
+| **Nearby Emergency Services** | Nearest Hospital & Police Station finder by active coordinates on Dashboard & SafeSpot (`src/screens/DashboardAndSos.tsx`, `src/screens/NavigationScreens.tsx`) |
 | **Offline Queue** | `localStorage` emergency retry queue + `sms:` URI fallback builder (`src/lib/offlineQueue.ts`) |
 | **Native Companion Blueprints** | Kotlin Android foreground service (`native/android/SafeCircleForegroundService.kt`) and React Native + TFLite integration module (`native/react-native/voiceGuardTflite.ts`) |
 
