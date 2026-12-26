@@ -280,13 +280,13 @@ html.dark .bg-\[\#FFFCFE\] {
 }
 
 .pastel-btn-sos {
-  background: linear-gradient(145deg, #ff859d 0%, #f05173 48%, #dc3559 100%);
+  background: linear-gradient(145deg, #ff6b6b 0%, #e63946 50%, #c92a38 100%);
   color: #ffffff;
   box-shadow:
-    0 20px 38px -12px rgba(235, 74, 106, 0.56),
-    0 6px 16px -6px rgba(255, 160, 140, 0.38),
-    inset 0 2.5px 7px rgba(255, 255, 255, 0.46),
-    inset 0 -5px 12px rgba(176, 26, 62, 0.24);
+    0 20px 38px -12px rgba(230, 57, 70, 0.56),
+    0 6px 16px -6px rgba(255, 130, 120, 0.38),
+    inset 0 2.5px 7px rgba(255, 255, 255, 0.44),
+    inset 0 -5px 12px rgba(158, 22, 34, 0.26);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
 }
 
