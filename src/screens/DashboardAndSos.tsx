@@ -38,7 +38,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { MEDIA_ASSETS } from '../data/demoData';
 import { buildSmsFallbackHref } from '../lib/offlineQueue';
-import { haversineMeters } from '../lib/safetyMath';
+import { formatCountdown, haversineMeters } from '../lib/safetyMath';
 import { audioEngine } from '../lib/audioEngine';
 import {
   measureVideoBrightness,
@@ -197,7 +197,11 @@ export const DashboardScreen: React.FC = () => {
     {
       id: 'safecircle' as const,
       title: 'Safe Journey',
-      meta: activeJourney ? `${activeJourney.progressPercent}% in progress` : 'Share live ETA & check-ins',
+      meta: activeJourney
+        ? activeJourney.status === 'checkin_overdue'
+          ? 'ETA reached · Check in!'
+          : `${formatCountdown(activeJourney.etaRemainingSeconds ?? activeJourney.etaMinutes * 60)} left · ${activeJourney.progressPercent}%`
+        : 'Share live ETA & check-ins',
       icon: Navigation,
       tone: 'mint' as const,
       surface: 'bg-gradient-to-br from-[#F0FBF4] via-[#FFFFFF] to-[#E3F5EA] border-white shadow-[0_10px_24px_-14px_rgba(78,186,136,0.34)]',

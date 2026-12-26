@@ -179,10 +179,33 @@ interface AppContextValue {
   removeContact: (id: string) => Promise<void>;
 
   activeJourney: JourneyItem | null;
+  journeyPrefill: {
+    destinationLabel: string;
+    destLat: number;
+    destLng: number;
+    etaMinutes: number;
+    routeSafetyEstimate: number;
+  } | null;
+  setJourneyPrefill: (
+    p: {
+      destinationLabel: string;
+      destLat: number;
+      destLng: number;
+      etaMinutes: number;
+      routeSafetyEstimate: number;
+    } | null,
+  ) => void;
   startJourney: (input: { destinationLabel: string; destLat: number; destLng: number; etaMinutes: number; checkInIntervalMinutes: number; routeSafetyEstimate: number; contactIds: string[] }) => Promise<void>;
   checkInJourney: () => Promise<void>;
+  extendJourneyEta: (extraMinutes?: number) => void;
+  simulateJourneyEtaExpired: () => void;
   escalateJourney: () => Promise<void>;
   completeJourney: (cancelled?: boolean) => Promise<void>;
+  etaSafetyCheckOpen: boolean;
+  etaSafetyCheckRemaining: number;
+  etaSafetyCheckTotalSeconds: number;
+  openEtaSafetyCheck: () => void;
+  dismissEtaSafetyCheck: () => void;
 
   activeAlert: EmergencyAlertItem | null;
   triggerEmergency: (triggerType: EmergencyAlertItem['triggerType'], opts?: { detectedClass?: string; confidence?: number; notes?: string }) => Promise<void>;
@@ -397,6 +420,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [contacts, setContacts] = useState<TrustedContactItem[]>(SAMPLE_CONTACTS);
   const [activeJourney, setActiveJourney] = useState<JourneyItem | null>(null);
+  const [journeyPrefill, setJourneyPrefill] = useState<{
+    destinationLabel: string;
+    destLat: number;
+    destLng: number;
+    etaMinutes: number;
+    routeSafetyEstimate: number;
+  } | null>(null);
+  const ETA_SAFETY_CHECK_SECONDS = 60;
+  const [etaSafetyCheckOpen, setEtaSafetyCheckOpen] = useState(false);
+  const [etaSafetyCheckRemaining, setEtaSafetyCheckRemaining] = useState(ETA_SAFETY_CHECK_SECONDS);
+  const lastPromptedJourneyKeyRef = useRef<string | null>(null);
+  const autoEscalatedJourneyKeyRef = useRef<string | null>(null);
   const [activeAlert, setActiveAlert] = useState<EmergencyAlertItem | null>(null);
   const [safePlaces, setSafePlaces] = useState<SafePlaceItem[]>(SAMPLE_SAFE_PLACES);
   const [unsafeZones] = useState<UnsafeZoneItem[]>(SAMPLE_UNSAFE_ZONES);
@@ -1906,8 +1941,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       routeSafetyEstimate: number;
       contactIds: string[];
     }) => {
+      const safeEtaMinutes = Math.max(1, Math.round(input.etaMinutes));
+      const totalSeconds = safeEtaMinutes * 60;
+      const nowMs = Date.now();
       const j: JourneyItem = {
-        id: `jr-${Date.now()}`,
+        id: `jr-${nowMs}`,
         ownerId: firebaseUser?.uid || profile.uid,
         originLabel: location.source === 'gps' ? 'Current GPS Position' : 'Demo Start Point',
         destinationLabel: input.destinationLabel,
@@ -1917,22 +1955,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         destLng: input.destLng,
         currentLat: location.lat,
         currentLng: location.lng,
-        etaMinutes: input.etaMinutes,
+        etaMinutes: safeEtaMinutes,
+        etaSecondsTotal: totalSeconds,
+        etaRemainingSeconds: totalSeconds,
+        etaDeadlineIso: new Date(nowMs + totalSeconds * 1000).toISOString(),
         checkInIntervalMinutes: input.checkInIntervalMinutes,
-        progressPercent: 8,
+        progressPercent: 2,
         status: 'active',
         routeSafetyEstimate: input.routeSafetyEstimate,
         contactIds: input.contactIds.slice(0, 10),
-        startedAtIso: new Date().toISOString(),
+        startedAtIso: new Date(nowMs).toISOString(),
       };
+      lastPromptedJourneyKeyRef.current = null;
+      autoEscalatedJourneyKeyRef.current = null;
+      setEtaSafetyCheckOpen(false);
+      setEtaSafetyCheckRemaining(ETA_SAFETY_CHECK_SECONDS);
+      setJourneyPrefill(null);
       setActiveJourney(j);
       await appendLocalHistory({
         eventType: 'journey',
         title: `Journey Started: ${input.destinationLabel}`,
         deliveryStatus: firebaseUser && isOnline ? 'delivered' : 'logged_local',
-        locationSummary: `Safety estimate ${input.routeSafetyEstimate}% · ETA ${input.etaMinutes} min`,
+        locationSummary: `Safety estimate ${input.routeSafetyEstimate}% · ETA ${safeEtaMinutes} min`,
       });
-      showToast('SafeCircle journey tracking started.', 'success');
+      showToast('SafeCircle journey tracking started. ETA countdown is live.', 'success');
     },
     [firebaseUser, profile.uid, location, isOnline, appendLocalHistory, showToast],
   );
@@ -1940,22 +1986,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const checkInJourney = useCallback(async () => {
     setActiveJourney((prev) => {
       if (!prev) return null;
-      const nextProgress = Math.min(100, prev.progressPercent + 25);
-      const reachedEnd = nextProgress >= 100;
+      const nextProgress = Math.min(99, prev.progressPercent + 20);
       return {
         ...prev,
         progressPercent: nextProgress,
-        etaMinutes: reachedEnd ? 0 : Math.max(2, Math.round(prev.etaMinutes * 0.7)),
-        status: reachedEnd ? 'completed' : 'active',
+        status: prev.status === 'checkin_overdue' ? 'active' : prev.status,
       };
     });
     showToast('Check-in recorded. Selected contacts remain updated.', 'success');
   }, [showToast]);
 
+  const extendJourneyEta = useCallback(
+    (extraMinutes = 5) => {
+      const addSeconds = Math.max(1, Math.round(extraMinutes)) * 60;
+      const nowMs = Date.now();
+      setActiveJourney((prev) => {
+        if (!prev) return null;
+        const baseRemaining = prev.etaRemainingSeconds ?? 0;
+        const nextRemaining = baseRemaining + addSeconds;
+        const nextTotal = Math.max(prev.etaSecondsTotal ?? 0, nextRemaining) + (baseRemaining === 0 ? addSeconds : 0);
+        return {
+          ...prev,
+          status: 'active',
+          etaRemainingSeconds: nextRemaining,
+          etaSecondsTotal: nextTotal,
+          etaMinutes: Math.ceil(nextRemaining / 60),
+          etaDeadlineIso: new Date(nowMs + nextRemaining * 1000).toISOString(),
+          safetyCheckPromptedAtIso: undefined,
+        };
+      });
+      lastPromptedJourneyKeyRef.current = null;
+      autoEscalatedJourneyKeyRef.current = null;
+      setEtaSafetyCheckOpen(false);
+      setEtaSafetyCheckRemaining(ETA_SAFETY_CHECK_SECONDS);
+      showToast(`ETA extended by +${Math.max(1, Math.round(extraMinutes))} min. Stay safe!`, 'success');
+    },
+    [showToast],
+  );
+
+  const simulateJourneyEtaExpired = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    setActiveJourney((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        etaRemainingSeconds: 0,
+        etaMinutes: 0,
+        etaDeadlineIso: nowIso,
+        progressPercent: 99,
+        status: 'checkin_overdue',
+        safetyCheckPromptedAtIso: nowIso,
+      };
+    });
+  }, []);
+
   const escalateJourney = useCallback(async () => {
+    setEtaSafetyCheckOpen(false);
     setActiveJourney((prev) => (prev ? { ...prev, status: 'escalated' } : null));
     await triggerEmergency('missed_checkin', {
-      notes: 'Missed check-in escalation triggered for active SafeCircle journey.',
+      notes: 'Missed arrival / safety check escalation triggered for active SafeCircle journey.',
     });
   }, [triggerEmergency]);
 
@@ -1963,6 +2052,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (cancelled = false) => {
       if (!activeJourney) return;
       const dest = activeJourney.destinationLabel;
+      lastPromptedJourneyKeyRef.current = null;
+      autoEscalatedJourneyKeyRef.current = null;
+      setEtaSafetyCheckOpen(false);
+      setEtaSafetyCheckRemaining(ETA_SAFETY_CHECK_SECONDS);
       setActiveJourney(null);
       await appendLocalHistory({
         eventType: 'journey',
@@ -1974,6 +2067,131 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [activeJourney, appendLocalHistory, showToast],
   );
+
+  const openEtaSafetyCheck = useCallback(() => {
+    setEtaSafetyCheckOpen(true);
+  }, []);
+
+  const dismissEtaSafetyCheck = useCallback(() => {
+    setEtaSafetyCheckOpen(false);
+  }, []);
+
+  // Live ETA countdown ticker for active SafeCircle journeys
+  useEffect(() => {
+    if (!activeJourney || activeJourney.status !== 'active') return;
+    const tick = () => {
+      setActiveJourney((prev) => {
+        if (!prev || prev.status !== 'active') return prev;
+        const total = Math.max(60, prev.etaSecondsTotal ?? prev.etaMinutes * 60);
+        const deadlineMs = prev.etaDeadlineIso
+          ? Date.parse(prev.etaDeadlineIso)
+          : Date.now() + (prev.etaRemainingSeconds ?? total) * 1000;
+        const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+        const elapsedPct = Math.round(((total - remaining) / total) * 100);
+        const nextProgress = Math.min(99, Math.max(prev.progressPercent, elapsedPct));
+        const nextEtaMinutes = remaining === 0 ? 0 : Math.ceil(remaining / 60);
+
+        if (remaining === 0) {
+          return {
+            ...prev,
+            etaRemainingSeconds: 0,
+            etaMinutes: 0,
+            progressPercent: 99,
+            status: 'checkin_overdue',
+            safetyCheckPromptedAtIso: new Date().toISOString(),
+          };
+        }
+
+        if (
+          remaining === prev.etaRemainingSeconds &&
+          nextProgress === prev.progressPercent &&
+          nextEtaMinutes === prev.etaMinutes
+        ) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          etaRemainingSeconds: remaining,
+          etaMinutes: nextEtaMinutes,
+          progressPercent: nextProgress,
+        };
+      });
+    };
+
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [activeJourney?.id, activeJourney?.status, activeJourney?.etaDeadlineIso]);
+
+  // Trigger "Are you safe?" prompt when ETA reaches 0 and user hasn't arrived yet
+  useEffect(() => {
+    if (!activeJourney || activeJourney.status !== 'checkin_overdue' || !activeJourney.safetyCheckPromptedAtIso) {
+      return;
+    }
+    const promptKey = `${activeJourney.id}:${activeJourney.safetyCheckPromptedAtIso}`;
+    if (lastPromptedJourneyKeyRef.current === promptKey) return;
+    lastPromptedJourneyKeyRef.current = promptKey;
+
+    setEtaSafetyCheckRemaining(ETA_SAFETY_CHECK_SECONDS);
+    setEtaSafetyCheckOpen(true);
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([250, 120, 250]);
+      } catch {
+        // ignore vibration errors
+      }
+    }
+
+    setNotifications((prev) => [
+      {
+        id: `n-eta-${Date.now()}`,
+        recipientId: profile.uid,
+        kind: 'checkin_reminder',
+        title: `ETA Reached: Are you safe?`,
+        body: `Your estimated arrival time for "${activeJourney.destinationLabel}" has passed. Confirm you are safe or request help.`,
+        read: false,
+        responseAction: 'none',
+        createdAtIso: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    showToast(`ETA reached for ${activeJourney.destinationLabel} — please confirm you are safe.`, 'warn');
+  }, [activeJourney, profile.uid, showToast]);
+
+  // Grace countdown after asking "Are you safe?" — auto-escalate if no response
+  useEffect(() => {
+    if (!activeJourney || activeJourney.status !== 'checkin_overdue' || !activeJourney.safetyCheckPromptedAtIso) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setEtaSafetyCheckRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeJourney?.id, activeJourney?.status, activeJourney?.safetyCheckPromptedAtIso]);
+
+  useEffect(() => {
+    if (
+      !activeJourney ||
+      activeJourney.status !== 'checkin_overdue' ||
+      !activeJourney.safetyCheckPromptedAtIso ||
+      etaSafetyCheckRemaining > 0
+    ) {
+      return;
+    }
+    const promptKey = `${activeJourney.id}:${activeJourney.safetyCheckPromptedAtIso}`;
+    if (autoEscalatedJourneyKeyRef.current === promptKey) return;
+    autoEscalatedJourneyKeyRef.current = promptKey;
+
+    const dest = activeJourney.destinationLabel;
+    sendParentMessage(
+      'manual',
+      'ETA Missed — No Safety Response',
+      `Estimated arrival time for "${dest}" passed and no safety confirmation was received within ${ETA_SAFETY_CHECK_SECONDS}s.`,
+    );
+    void escalateJourney();
+  }, [activeJourney, etaSafetyCheckRemaining, sendParentMessage, escalateJourney]);
 
   const suggestSafePlace = useCallback(
     async (input: Omit<SafePlaceItem, 'id' | 'ownerId' | 'verificationStatus'>) => {
@@ -2749,10 +2967,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addContact,
     removeContact,
     activeJourney,
+    journeyPrefill,
+    setJourneyPrefill,
     startJourney,
     checkInJourney,
+    extendJourneyEta,
+    simulateJourneyEtaExpired,
     escalateJourney,
     completeJourney,
+    etaSafetyCheckOpen,
+    etaSafetyCheckRemaining,
+    etaSafetyCheckTotalSeconds: ETA_SAFETY_CHECK_SECONDS,
+    openEtaSafetyCheck,
+    dismissEtaSafetyCheck,
     activeAlert,
     triggerEmergency,
     cancelEmergencyAsFalsePositive,

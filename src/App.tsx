@@ -32,6 +32,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import type { TranslationKey } from './lib/i18n';
 import { FakeCallModal } from './components/FakeCallModal';
 import { EmergencyQrModal, EmergencyQrScanView, parseEmergencyQrFromUrl } from './components/EmergencyQrModal';
+import { EtaSafetyCheckModal } from './components/EtaSafetyCheckModal';
 import { ShakeSosModal } from './components/ShakeSosModal';
 import { PastelBackdrop, PastelShieldBrand } from './components/PastelDecor';
 import { MEDIA_ASSETS } from './data/demoData';
@@ -142,6 +143,14 @@ const AppShell: React.FC = () => {
     shakeSos,
     cancelShakeCountdown,
     confirmShakeSosNow,
+    activeJourney,
+    etaSafetyCheckOpen,
+    etaSafetyCheckRemaining,
+    etaSafetyCheckTotalSeconds,
+    dismissEtaSafetyCheck,
+    completeJourney,
+    extendJourneyEta,
+    escalateJourney,
     isOnline,
     lowBatteryWarningActive,
     offlineWarningActive,
@@ -601,6 +610,20 @@ const AppShell: React.FC = () => {
         totalSeconds={shakeSos.countdownSeconds}
         onCancel={cancelShakeCountdown}
         onSendNow={confirmShakeSosNow}
+      />
+      <EtaSafetyCheckModal
+        open={etaSafetyCheckOpen && Boolean(activeJourney)}
+        destinationLabel={activeJourney?.destinationLabel || ''}
+        remainingSeconds={etaSafetyCheckRemaining}
+        totalSeconds={etaSafetyCheckTotalSeconds}
+        onConfirmSafe={() => {
+          void completeJourney(false);
+        }}
+        onExtendTime={(mins) => extendJourneyEta(mins)}
+        onNeedHelp={() => {
+          void escalateJourney();
+        }}
+        onMinimize={dismissEtaSafetyCheck}
       />
       <EmergencyQrModal
         open={topQrOpen}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeSafeRoutes, formatDistance, haversineMeters } from './safetyMath';
+import { computeSafeRoutes, formatCountdown, formatDistance, haversineMeters } from './safetyMath';
 
 test('haversineMeters computes near-zero for identical coordinates', () => {
   const pt = { lat: 18.5308, lng: 73.8475 };
@@ -10,6 +10,14 @@ test('haversineMeters computes near-zero for identical coordinates', () => {
 test('formatDistance formats meters and kilometers cleanly', () => {
   assert.equal(formatDistance(420.4), '420 m');
   assert.equal(formatDistance(1500), '1.50 km');
+});
+
+test('formatCountdown formats mm:ss, hh:mm:ss, and clamps negative values', () => {
+  assert.equal(formatCountdown(0), '00:00');
+  assert.equal(formatCountdown(-12), '00:00');
+  assert.equal(formatCountdown(65), '01:05');
+  assert.equal(formatCountdown(1080), '18:00');
+  assert.equal(formatCountdown(3661), '1:01:01');
 });
 
 test('computeSafeRoutes returns three sorted routes with Safer Estimate highest', () => {

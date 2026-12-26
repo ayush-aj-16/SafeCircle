@@ -79,6 +79,10 @@ export interface JourneyItem {
   currentLat: number;
   currentLng: number;
   etaMinutes: number;
+  etaSecondsTotal?: number;
+  etaRemainingSeconds?: number;
+  etaDeadlineIso?: string;
+  safetyCheckPromptedAtIso?: string;
   checkInIntervalMinutes: number;
   progressPercent: number;
   status: 'active' | 'checkin_overdue' | 'escalated' | 'completed' | 'cancelled';

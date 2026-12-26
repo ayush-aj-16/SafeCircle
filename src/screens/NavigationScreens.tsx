@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Clock,
   Hospital,
   MapPin,
   Navigation,
@@ -20,7 +21,7 @@ import {
   PastelIconOrb,
   RouteRibbonIllustration,
 } from '../components/PastelDecor';
-import { computeSafeRoutes, formatDistance, haversineMeters } from '../lib/safetyMath';
+import { computeSafeRoutes, formatCountdown, formatDistance, haversineMeters } from '../lib/safetyMath';
 import type { SafePlaceItem } from '../types/app';
 
 const DESTINATION_PRESETS = [
@@ -31,7 +32,7 @@ const DESTINATION_PRESETS = [
 ];
 
 export const SafeRouteScreen: React.FC = () => {
-  const { location, safePlaces, unsafeZones, quotaExceeded, setScreen, t } = useApp();
+  const { location, safePlaces, unsafeZones, quotaExceeded, setScreen, setJourneyPrefill, t } = useApp();
   const [selectedDestIdx, setSelectedDestIdx] = useState(1);
   const [preferNetworkRoutes, setPreferNetworkRoutes] = useState(true);
   const [selectedRouteId, setSelectedRouteId] = useState('safer');
@@ -210,7 +211,18 @@ export const SafeRouteScreen: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setScreen('safecircle')}
+            onClick={() => {
+              if (activeRoute) {
+                setJourneyPrefill({
+                  destinationLabel: destination.label,
+                  destLat: destination.lat,
+                  destLng: destination.lng,
+                  etaMinutes: activeRoute.estimatedMinutes,
+                  routeSafetyEstimate: activeRoute.safetyScore,
+                });
+              }
+              setScreen('safecircle');
+            }}
             className="w-full py-3.5 rounded-full pastel-btn-primary text-sm font-display font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Navigation className="w-4 h-4" />
@@ -287,26 +299,48 @@ export const SafeRouteScreen: React.FC = () => {
 export const SafeCircleJourneyScreen: React.FC = () => {
   const {
     activeJourney,
+    journeyPrefill,
     startJourney,
     checkInJourney,
+    extendJourneyEta,
+    simulateJourneyEtaExpired,
     escalateJourney,
     completeJourney,
+    openEtaSafetyCheck,
+    etaSafetyCheckRemaining,
     contacts,
     location,
     safePlaces,
     unsafeZones,
     quotaExceeded,
+    t,
   } = useApp();
 
-  const [destinationLabel, setDestinationLabel] = useState('Transit Plaza Station');
-  const [etaMinutes, setEtaMinutes] = useState(18);
+  const [destinationLabel, setDestinationLabel] = useState(
+    journeyPrefill?.destinationLabel || 'Transit Plaza Station',
+  );
+  const [etaMinutes, setEtaMinutes] = useState(journeyPrefill?.etaMinutes || 18);
   const [intervalMinutes, setIntervalMinutes] = useState(5);
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>(
     contacts.slice(0, 2).map((c) => c.id),
   );
   const [askSafeArrival, setAskSafeArrival] = useState(false);
 
+  useEffect(() => {
+    if (!journeyPrefill) return;
+    setDestinationLabel(journeyPrefill.destinationLabel);
+    setEtaMinutes(journeyPrefill.etaMinutes);
+  }, [journeyPrefill]);
+
   const showArrivalPrompt = askSafeArrival || activeJourney?.status === 'completed';
+  const remainingSeconds =
+    activeJourney?.etaRemainingSeconds ?? (activeJourney ? activeJourney.etaMinutes * 60 : 0);
+  const etaWallClock = activeJourney?.etaDeadlineIso
+    ? new Date(activeJourney.etaDeadlineIso).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
 
   const toggleContact = (id: string) => {
     setSelectedContactIds((prev) =>
@@ -332,14 +366,22 @@ export const SafeCircleJourneyScreen: React.FC = () => {
             <div className="rounded-[30px] border-2 border-white bg-gradient-to-br from-[#F7F1FF] via-[#FFFFFF] to-[#E2F6EC]/80 p-6 space-y-5 shadow-[0_18px_38px_-16px_rgba(116,86,201,0.24)]">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-bold text-[#6F53C4] capitalize">
+                  <p
+                    className={`text-xs font-bold capitalize ${
+                      activeJourney.status === 'checkin_overdue'
+                        ? 'text-[#B56A07]'
+                        : activeJourney.status === 'escalated'
+                          ? 'text-[#C83752]'
+                          : 'text-[#6F53C4]'
+                    }`}
+                  >
                     Active Journey · {activeJourney.status.replace('_', ' ')}
                   </p>
                   <h2 className="font-display text-2xl font-bold text-[#493B59] mt-0.5">
                     {activeJourney.destinationLabel}
                   </h2>
                   <p className="text-xs text-[#6E5F7E] mt-1 tabular-nums">
-                    ETA {activeJourney.etaMinutes} min · Check-in every {activeJourney.checkInIntervalMinutes} min · {activeJourney.contactIds.length} contact(s)
+                    {etaWallClock ? `Est. arrival ${etaWallClock} · ` : ''}Check-in every {activeJourney.checkInIntervalMinutes} min · {activeJourney.contactIds.length} contact(s)
                   </p>
                 </div>
                 <span className="font-mono text-xl font-bold tabular-nums text-[#6F53C4]">
@@ -347,12 +389,121 @@ export const SafeCircleJourneyScreen: React.FC = () => {
                 </span>
               </div>
 
+              <div
+                className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                  activeJourney.status === 'checkin_overdue'
+                    ? 'bg-[#FFF3DC] border-[#F3D08E]'
+                    : activeJourney.status === 'escalated'
+                      ? 'bg-[#FFE3DC] border-[#F5B7AC]'
+                      : 'bg-white/90 border-[#DFD2FA]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Clock
+                    className={`w-5 h-5 ${
+                      activeJourney.status === 'checkin_overdue'
+                        ? 'text-[#B56A07]'
+                        : activeJourney.status === 'escalated'
+                          ? 'text-[#C83752]'
+                          : 'text-[#6F53C4]'
+                    }`}
+                  />
+                  <div>
+                    <p className="text-[11px] font-bold text-[#6E5F7E]">
+                      {activeJourney.status === 'checkin_overdue'
+                        ? t('etaReachedBadge')
+                        : t('etaCountdownLabel')}
+                    </p>
+                    <p
+                      className={`font-mono text-2xl font-bold tabular-nums leading-tight ${
+                        activeJourney.status === 'checkin_overdue'
+                          ? 'text-[#9C650C]'
+                          : activeJourney.status === 'escalated'
+                            ? 'text-[#A8273E]'
+                            : 'text-[#493B59]'
+                      }`}
+                    >
+                      {formatCountdown(remainingSeconds)}
+                    </p>
+                  </div>
+                </div>
+                {activeJourney.status === 'active' && (
+                  <button
+                    type="button"
+                    onClick={() => extendJourneyEta(5)}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#F5EFFF] border border-[#DFD2FA] text-xs font-bold text-[#5B41A8] hover:brightness-97 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {t('etaExtendBtn')}
+                  </button>
+                )}
+              </div>
+
               <div className="w-full h-3 rounded-full bg-[#F1E9FF] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#8E72E8] via-[#B49AF2] to-[#5CC899] transition-all duration-300"
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    activeJourney.status === 'checkin_overdue'
+                      ? 'bg-gradient-to-r from-[#F3A833] to-[#E5734A]'
+                      : activeJourney.status === 'escalated'
+                        ? 'bg-gradient-to-r from-[#EB4A6A] to-[#C92A38]'
+                        : 'bg-gradient-to-r from-[#8E72E8] via-[#B49AF2] to-[#5CC899]'
+                  }`}
                   style={{ width: `${activeJourney.progressPercent}%` }}
                 />
               </div>
+
+              {activeJourney.status === 'checkin_overdue' && !showArrivalPrompt && (
+                <div className="rounded-2xl border-2 border-[#F3D08E] bg-[#FFF8EA] p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-base font-bold text-[#7A5109]">
+                        {t('etaSafetyModalTitle')}
+                      </p>
+                      <p className="text-xs text-[#6B4B16] mt-0.5">
+                        {t('etaSafetyModalSubtitle')}
+                      </p>
+                    </div>
+                    <span className="font-mono text-sm font-bold text-[#C83752] tabular-nums shrink-0">
+                      {etaSafetyCheckRemaining}s
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void completeJourney(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] text-white text-xs font-display font-semibold cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {t('etaSafetyYesBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => extendJourneyEta(5)}
+                      className="px-4 py-2 rounded-full bg-white border border-[#DFD2FA] text-[#5B41A8] text-xs font-bold cursor-pointer"
+                    >
+                      {t('etaExtendBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openEtaSafetyCheck}
+                      className="px-4 py-2 rounded-full bg-[#FFF0D3] border border-[#F3D08E] text-[#7A5109] text-xs font-bold cursor-pointer"
+                    >
+                      {t('etaAnswerCheckBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void escalateJourney();
+                      }}
+                      className="px-4 py-2 rounded-full bg-[#FFDFDA] border border-[#F5B7AC] text-[#A8273E] text-xs font-bold cursor-pointer"
+                    >
+                      {t('etaSafetyHelpBtn')}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {showArrivalPrompt ? (
                 <div className="rounded-2xl border-2 border-[#8AD1AE] bg-[#E8F8EF] p-4 space-y-3">
@@ -386,6 +537,16 @@ export const SafeCircleJourneyScreen: React.FC = () => {
                     </button>
                   </div>
                 </div>
+              ) : activeJourney.status === 'checkin_overdue' ? (
+                <div className="flex flex-wrap justify-end">
+                  <button
+                    type="button"
+                    onClick={() => completeJourney(true)}
+                    className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-[#6E5F7E] text-xs font-bold cursor-pointer"
+                  >
+                    Stop Tracking
+                  </button>
+                </div>
               ) : (
                 <div className="flex flex-wrap gap-2.5">
                   <button
@@ -402,6 +563,13 @@ export const SafeCircleJourneyScreen: React.FC = () => {
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Complete Journey
+                  </button>
+                  <button
+                    type="button"
+                    onClick={simulateJourneyEtaExpired}
+                    className="px-4 py-2.5 rounded-full bg-[#FFF3DC] border border-[#F3D08E] text-[#7A5109] text-xs font-bold cursor-pointer"
+                  >
+                    {t('etaSimulateEndBtn')}
                   </button>
                   <button
                     type="button"
@@ -427,11 +595,11 @@ export const SafeCircleJourneyScreen: React.FC = () => {
                 e.preventDefault();
                 startJourney({
                   destinationLabel: destinationLabel.trim() || 'Safe Destination',
-                  destLat: location.lat + 0.008,
-                  destLng: location.lng + 0.006,
+                  destLat: journeyPrefill?.destLat ?? location.lat + 0.008,
+                  destLng: journeyPrefill?.destLng ?? location.lng + 0.006,
                   etaMinutes,
                   checkInIntervalMinutes: intervalMinutes,
-                  routeSafetyEstimate: 84,
+                  routeSafetyEstimate: journeyPrefill?.routeSafetyEstimate ?? 84,
                   contactIds: selectedContactIds,
                 });
               }}
@@ -452,7 +620,7 @@ export const SafeCircleJourneyScreen: React.FC = () => {
                   ETA (minutes)
                   <input
                     type="number"
-                    min={3}
+                    min={1}
                     max={240}
                     value={etaMinutes}
                     onChange={(e) => setEtaMinutes(Number(e.target.value))}
