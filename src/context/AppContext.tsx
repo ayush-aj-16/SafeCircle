@@ -252,6 +252,8 @@ interface AppContextValue {
   familyChatMessages: FamilyChatMessage[];
   sendFamilyChatMessage: (sender: 'user' | 'parent', text: string) => void;
   markFamilyChatRead: (viewer: 'user' | 'parent') => void;
+  deleteFamilyChatMessage: (id: string) => void;
+  clearFamilyChatHistory: () => void;
 
   // Priority Contact Escalation (1st person -> 2nd person if not accepted)
   contactEscalation: ContactEscalationState | null;
@@ -721,6 +723,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return changed ? next : prev;
     });
   }, []);
+
+  const deleteFamilyChatMessage = useCallback(
+    (id: string) => {
+      setFamilyChatMessages((prev) => prev.filter((m) => m.id !== id));
+      showToast('Chat message deleted.', 'info');
+    },
+    [showToast],
+  );
+
+  const clearFamilyChatHistory = useCallback(() => {
+    setFamilyChatMessages([]);
+    try {
+      localStorage.removeItem('safecircle_family_chat_v1');
+    } catch {
+      // ignore storage error
+    }
+    showToast('Saved chat history cleared.', 'info');
+  }, [showToast]);
 
   const startPriorityEscalation = useCallback(
     (message: string, timeoutSeconds = 20) => {
@@ -2748,6 +2768,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     familyChatMessages,
     sendFamilyChatMessage,
     markFamilyChatRead,
+    deleteFamilyChatMessage,
+    clearFamilyChatHistory,
     contactEscalation,
     startPriorityEscalation,
     acceptPriorityEscalation,

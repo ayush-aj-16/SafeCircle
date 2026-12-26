@@ -148,6 +148,8 @@ export const GuardianDashboardScreen: React.FC = () => {
     familyChatMessages,
     sendFamilyChatMessage,
     markFamilyChatRead,
+    deleteFamilyChatMessage,
+    clearFamilyChatHistory,
   } = useApp();
   const [guardianChatDraft, setGuardianChatDraft] = useState('');
 
@@ -597,28 +599,57 @@ export const GuardianDashboardScreen: React.FC = () => {
                     <MessageCircle className="w-4 h-4 text-[#287D58]" />
                     Chat with {selected.wardDisplayName}
                   </h2>
+                  {familyChatMessages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearFamilyChatHistory}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E64560] hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Clear History
+                    </button>
+                  )}
                 </div>
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1 rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-3">
-                  {familyChatMessages.map((msg) => {
-                    const isParent = msg.sender === 'parent';
-                    return (
-                      <div key={msg.id} className={`flex ${isParent ? 'justify-end' : 'justify-start'}`}>
-                        <div
-                          className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs space-y-0.5 ${
-                            isParent
-                              ? 'bg-[#2D8A64] text-white'
-                              : 'bg-white border border-[#EFE4EE] text-[#493B59]'
-                          }`}
-                        >
-                          <p className="leading-relaxed">{msg.text}</p>
-                          <p className={`text-[10px] ${isParent ? 'text-white/80' : 'text-[#8A7B99]'}`}>
-                            {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            {isParent ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
-                          </p>
+                  {familyChatMessages.length === 0 ? (
+                    <p className="text-[11px] text-[#8A7B99] text-center py-2">
+                      No saved chat history.
+                    </p>
+                  ) : (
+                    familyChatMessages.map((msg) => {
+                      const isParent = msg.sender === 'parent';
+                      return (
+                        <div key={msg.id} className={`flex ${isParent ? 'justify-end' : 'justify-start'}`}>
+                          <div
+                            className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs space-y-0.5 ${
+                              isParent
+                                ? 'bg-[#2D8A64] text-white'
+                                : 'bg-white border border-[#EFE4EE] text-[#493B59]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="leading-relaxed">{msg.text}</p>
+                              <button
+                                type="button"
+                                onClick={() => deleteFamilyChatMessage(msg.id)}
+                                aria-label="Delete message"
+                                title="Delete message"
+                                className={`p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer shrink-0 ${
+                                  isParent ? 'text-white' : 'text-[#8A7B99]'
+                                }`}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <p className={`text-[10px] ${isParent ? 'text-white/80' : 'text-[#8A7B99]'}`}>
+                              {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {isParent ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {['Stay safe, I am watching', 'Call me when you reach'].map((quick) => (

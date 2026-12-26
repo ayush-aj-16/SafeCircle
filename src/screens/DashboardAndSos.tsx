@@ -25,6 +25,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Users,
   Vibrate,
   Video,
@@ -78,6 +79,8 @@ export const DashboardScreen: React.FC = () => {
     familyChatMessages,
     sendFamilyChatMessage,
     markFamilyChatRead,
+    deleteFamilyChatMessage,
+    clearFamilyChatHistory,
     contactEscalation,
     startPriorityEscalation,
     acceptPriorityEscalation,
@@ -553,7 +556,7 @@ export const DashboardScreen: React.FC = () => {
             </PastelIconOrb>
             Chat with Parent / Guardian
           </h2>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 items-center">
             {['On my way home', 'Reached safely', 'Please call me'].map((quick) => (
               <button
                 key={quick}
@@ -564,6 +567,16 @@ export const DashboardScreen: React.FC = () => {
                 {quick}
               </button>
             ))}
+            {familyChatMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={clearFamilyChatHistory}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FFE3DC] border border-[#F5B7AC] text-[11px] font-bold text-[#9C3325] cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                Clear History
+              </button>
+            )}
           </div>
         </div>
 
@@ -644,26 +657,45 @@ export const DashboardScreen: React.FC = () => {
         )}
 
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1 rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-3.5">
-          {familyChatMessages.map((msg) => {
-            const isUser = msg.sender === 'user';
-            return (
-              <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs space-y-1 ${
-                    isUser
-                      ? 'bg-[#6F53C4] text-white'
-                      : 'bg-white border border-[#EFE4EE] text-[#493B59]'
-                  }`}
-                >
-                  <p className="leading-relaxed">{msg.text}</p>
-                  <p className={`text-[10px] ${isUser ? 'text-white/80' : 'text-[#8A7B99]'}`}>
-                    {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    {isUser ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
-                  </p>
+          {familyChatMessages.length === 0 ? (
+            <p className="text-xs text-[#8A7B99] text-center py-3">
+              No saved chat history. Send a message below to start chatting.
+            </p>
+          ) : (
+            familyChatMessages.map((msg) => {
+              const isUser = msg.sender === 'user';
+              return (
+                <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs space-y-1 ${
+                      isUser
+                        ? 'bg-[#6F53C4] text-white'
+                        : 'bg-white border border-[#EFE4EE] text-[#493B59]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="leading-relaxed">{msg.text}</p>
+                      <button
+                        type="button"
+                        onClick={() => deleteFamilyChatMessage(msg.id)}
+                        aria-label="Delete message"
+                        title="Delete message"
+                        className={`p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer shrink-0 ${
+                          isUser ? 'text-white' : 'text-[#8A7B99]'
+                        }`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <p className={`text-[10px] ${isUser ? 'text-white/80' : 'text-[#8A7B99]'}`}>
+                      {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {isUser ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
 
         <form
