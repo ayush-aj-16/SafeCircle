@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Core user profile and preferences stored under /users/{userId}. Contains PII so readable only by owner or verified admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "enum": ["user", "student", "guardian", "volunteer", "campus_security", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "safeWord": { "type": "string", "maxLength": 40 },
+        "bloodGroup": { "type": "string", "maxLength": 10 },
+        "medicalNotes": { "type": "string", "maxLength": 400 },
+        "sosPhoneResponse": { "type": "string", "enum": ["vibration", "alarm", "both", "silent"] },
+        "voiceGuardEnabled": { "type": "boolean" },
+        "shakeSosEnabled": { "type": "boolean" },
+        "lowBatteryMode": { "type": "string", "enum": ["auto", "always", "off"] },
+        "micConsentGranted": { "type": "boolean" },
+        "locationConsentGranted": { "type": "boolean" },
+        "backgroundLocationConsent": { "type": "boolean" },
+        "nearbyAlertOptIn": { "type": "boolean" },
+        "shareExactLocationOnlyWithContacts": { "type": "boolean" },
+        "escalationMinutes": { "type": "number" },
+        "themePreference": { "type": "string", "enum": ["dark", "light"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "TrustedContact": {
+      "title": "TrustedContact",
+      "description": "Emergency contact entry owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "relationship": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 200 },
+        "priority": { "type": "number" },
+        "smsFallbackEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "relationship", "phone", "priority", "createdAt", "updatedAt"]
+    },
+    "Journey": {
+      "title": "Journey",
+      "description": "SafeCircle tracked journey session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "originLabel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "destinationLabel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "currentLat": { "type": "number" },
+        "currentLng": { "type": "number" },
+        "etaMinutes": { "type": "number" },
+        "checkInIntervalMinutes": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "checkin_overdue", "escalated", "completed", "cancelled"] },
+        "routeSafetyEstimate": { "type": "number" },
+        "contactIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "originLabel", "destinationLabel", "status", "etaMinutes", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "EmergencyAlert": {
+      "title": "EmergencyAlert",
+      "description": "SOS, VoiceGuard, shake, or missed check-in emergency alert record. Private to owner and authorized admins.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "triggerType": { "type": "string", "enum": ["manual_sos", "voiceguard_ai", "shake_sos", "voice_command", "missed_checkin", "campus_sos"] },
+        "status": { "type": "string", "enum": ["active", "acknowledged", "resolved", "cancelled_false_positive", "queued_offline"] },
+        "phoneResponse": { "type": "string", "enum": ["vibration", "alarm", "both", "silent"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "confidence": { "type": "number" },
+        "detectedClass": { "type": "string", "maxLength": 80 },
+        "deliveryMode": { "type": "string", "enum": ["online_cloud", "offline_local_queue", "sms_fallback_pending", "bluetooth_relay_attempted"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "triggerType", "status", "phoneResponse", "lat", "lng", "radiusMeters", "deliveryMode", "createdAt", "updatedAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "Community-submitted incident or unsafe location report awaiting moderation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["poor_lighting", "harassment", "isolated_area", "suspicious_activity", "unsafe_transit", "infrastructure"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "description": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "locationLabel": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "anonymous": { "type": "boolean" },
+        "moderationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "severity", "description", "locationLabel", "lat", "lng", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "SafePlace": {
+      "title": "SafePlace",
+      "description": "Police stations, hospitals, verified assistance hubs, and user-suggested safe spots.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["police", "hospital", "assistance_point", "safe_establishment", "campus_helpdesk"] },
+        "address": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "hours": { "type": "string", "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "type", "address", "lat", "lng", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "UnsafeZone": {
+      "title": "UnsafeZone",
+      "description": "Admin-verified or aggregated unsafe zone used by SafeRoute weighted scoring.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+        "lightingScore": { "type": "number" },
+        "activityScore": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "riskLevel", "lightingScore", "activityScore", "lat", "lng", "radiusMeters", "createdAt", "updatedAt"]
+    },
+    "CampusProfile": {
+      "title": "CampusProfile",
+      "description": "Campus safety configuration and verified campus affiliation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campusName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "campusRole": { "type": "string", "enum": ["student", "faculty", "campus_security", "campus_admin"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "emergencyDeskPhone": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "campusName", "campusRole", "createdAt", "updatedAt"]
+    },
+    "CampusIncident": {
+      "title": "CampusIncident",
+      "description": "CampusShield incident report or safety complaint with status tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "zone": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["lighting", "stalking", "harassment", "trespassing", "infrastructure", "other"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "status": { "type": "string", "enum": ["submitted", "investigating", "resolved", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ticketCode", "zone", "category", "severity", "summary", "status", "createdAt", "updatedAt"]
+    },
+    "Volunteer": {
+      "title": "Volunteer",
+      "description": "Verified safety network volunteer application & opt-in status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "area": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "availability": { "type": "string", "enum": ["daytime", "evening", "overnight", "flexible"] },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "optedInRadiusMeters": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "area", "availability", "verificationStatus", "optedInRadiusMeters", "createdAt", "updatedAt"]
+    },
+    "EmergencyHistory": {
+      "title": "EmergencyHistory",
+      "description": "Immutable-style audit record for user alerts, journeys, and report delivery statuses.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": { "type": "string", "enum": ["sos", "voiceguard", "journey", "report", "fake_call", "evidence"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "deliveryStatus": { "type": "string", "enum": ["delivered", "queued_offline", "sms_fallback_attempted", "cancelled", "logged_local"] },
+        "locationSummary": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "eventType", "title", "deliveryStatus", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Anonymized nearby alert or user-specific safety notification. Never exposes victim identity.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["nearby_distress", "checkin_reminder", "report_update", "system"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "approxDistanceMeters": { "type": "number" },
+        "read": { "type": "boolean" },
+        "responseAction": { "type": "string", "enum": ["none", "can_help", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "kind", "title", "body", "read", "responseAction", "createdAt"]
+    },
+    "EvidenceMetadata": {
+      "title": "EvidenceMetadata",
+      "description": "Metadata for user-authorized evidence records (raw media kept local/storage, never embedded in Firestore).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mediaType": { "type": "string", "enum": ["audio", "video", "note", "photo"] },
+        "durationSeconds": { "type": "number" },
+        "storageLocation": { "type": "string", "enum": ["device_local_only", "encrypted_vault_pending"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "sha256Preview": { "type": "string", "maxLength": 80 },
+        "sharedWithContacts": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "mediaType", "storageLocation", "sharedWithContacts", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authoritative admin membership document checked by Firestore rules isAdmin().",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "campus_security"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "active", "createdAt"]
+    },
+    "GuardianLink": {
+      "title": "GuardianLink",
+      "description": "Consent-based pairing record enabling a verified parent/guardian to monitor a linked user's explicitly shared location, phone health, active journey, and emergency alerts.",
+      "type": "object",
+      "properties": {
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "wardUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wardDisplayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "wardPhone": { "type": "string", "maxLength": 32 },
+        "guardianUid": { "type": "string", "maxLength": 128 },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "guardianEmail": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "active", "revoked"] },
+        "shareLocation": { "type": "boolean" },
+        "sharePhoneStatus": { "type": "boolean" },
+        "shareAlerts": { "type": "boolean" },
+        "lastLat": { "type": "number" },
+        "lastLng": { "type": "number" },
+        "lastAccuracyMeters": { "type": "number" },
+        "lastLocationSource": { "type": "string", "enum": ["gps", "demo_reference"] },
+        "lastLocationLabel": { "type": "string", "maxLength": 160 },
+        "batteryPercent": { "type": "number" },
+        "batteryCharging": { "type": "boolean" },
+        "networkStatus": { "type": "string", "enum": ["online", "offline", "low_power"] },
+        "voiceGuardActive": { "type": "boolean" },
+        "activeJourneyStatus": { "type": "string", "enum": ["none", "active", "checkin_overdue", "escalated", "completed"] },
+        "activeJourneyDestination": { "type": "string", "maxLength": 160 },
+        "activeJourneyEtaMinutes": { "type": "number" },
+        "activeJourneyProgress": { "type": "number" },
+        "activeAlertStatus": { "type": "string", "enum": ["none", "active", "acknowledged", "queued_offline"] },
+        "activeAlertTrigger": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inviteCode", "wardUid", "wardDisplayName", "guardianUid", "status", "shareLocation", "sharePhoneStatus", "shareAlerts", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles with emergency settings and consent flags."
+    },
+    "/trusted_contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/TrustedContact" },
+      "description": "Per-user emergency contact directory."
+    },
+    "/journeys/{journeyId}": {
+      "schema": { "$ref": "#/entities/Journey" },
+      "description": "SafeCircle live journey sessions."
+    },
+    "/emergency_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/EmergencyAlert" },
+      "description": "Emergency SOS, VoiceGuard, shake, and check-in alerts."
+    },
+    "/safety_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "User-submitted unsafe location reports moderated by admins."
+    },
+    "/safe_places/{placeId}": {
+      "schema": { "$ref": "#/entities/SafePlace" },
+      "description": "Verified assistance points and pending community suggestions."
+    },
+    "/unsafe_zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/UnsafeZone" },
+      "description": "Verified risk zones used for SafeRoute safety estimation."
+    },
+    "/campus_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CampusProfile" },
+      "description": "Student/faculty/security campus profiles."
+    },
+    "/campus_incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/CampusIncident" },
+      "description": "CampusShield incident reports and complaint tracking."
+    },
+    "/volunteers/{volunteerId}": {
+      "schema": { "$ref": "#/entities/Volunteer" },
+      "description": "Community safety volunteer applications and opt-in radii."
+    },
+    "/emergency_history/{historyId}": {
+      "schema": { "$ref": "#/entities/EmergencyHistory" },
+      "description": "Per-user emergency and journey history timeline."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Private user notifications including anonymized 1km nearby distress alerts."
+    },
+    "/evidence_records/{recordId}": {
+      "schema": { "$ref": "#/entities/EvidenceMetadata" },
+      "description": "Metadata for user-authorized evidence locker entries."
+    },
+    "/admin_users/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authoritative role registry for admins and campus security."
+    },
+    "/guardian_links/{linkId}": {
+      "schema": { "$ref": "#/entities/GuardianLink" },
+      "description": "Consent-based parent/guardian pairing and scoped live status snapshot."
+    }
+  }
+}

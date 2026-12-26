@@ -1,0 +1,660 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'pagaregourav76@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isCampusSecurity() {
+      return isAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'campus_security'
+      );
+    }
+
+    function isValidLatLng(lat, lng) {
+      return (lat is number) && lat >= -90 && lat <= 90 && (lng is number) && lng >= -180 && lng <= 180;
+    }
+
+    // Entity Validation Blueprints (no existing()/diff() inside validators)
+    function isValidUserProfile(d) {
+      return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128 && d.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120 &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 200 &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 32)) &&
+        d.role in ['user', 'student', 'guardian', 'volunteer', 'campus_security', 'admin'] &&
+        d.accountStatus in ['active', 'suspended'] &&
+        (!('safeWord' in d) || (d.safeWord is string && d.safeWord.size() <= 40)) &&
+        (!('bloodGroup' in d) || (d.bloodGroup is string && d.bloodGroup.size() <= 10)) &&
+        (!('medicalNotes' in d) || (d.medicalNotes is string && d.medicalNotes.size() <= 400)) &&
+        (!('sosPhoneResponse' in d) || d.sosPhoneResponse in ['vibration', 'alarm', 'both', 'silent']) &&
+        (!('voiceGuardEnabled' in d) || d.voiceGuardEnabled is bool) &&
+        (!('shakeSosEnabled' in d) || d.shakeSosEnabled is bool) &&
+        (!('lowBatteryMode' in d) || d.lowBatteryMode in ['auto', 'always', 'off']) &&
+        (!('micConsentGranted' in d) || d.micConsentGranted is bool) &&
+        (!('locationConsentGranted' in d) || d.locationConsentGranted is bool) &&
+        (!('backgroundLocationConsent' in d) || d.backgroundLocationConsent is bool) &&
+        (!('nearbyAlertOptIn' in d) || d.nearbyAlertOptIn is bool) &&
+        (!('shareExactLocationOnlyWithContacts' in d) || d.shareExactLocationOnlyWithContacts is bool) &&
+        (!('escalationMinutes' in d) || (d.escalationMinutes is number && d.escalationMinutes >= 1 && d.escalationMinutes <= 120)) &&
+        (!('themePreference' in d) || d.themePreference in ['dark', 'light']) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidTrustedContact(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 100 &&
+        d.relationship is string && d.relationship.size() >= 1 && d.relationship.size() <= 60 &&
+        d.phone is string && d.phone.size() >= 5 && d.phone.size() <= 32 &&
+        (!('email' in d) || (d.email is string && d.email.size() <= 200)) &&
+        d.priority is number && d.priority >= 1 && d.priority <= 10 &&
+        (!('smsFallbackEnabled' in d) || d.smsFallbackEnabled is bool) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidJourney(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.originLabel is string && d.originLabel.size() >= 1 && d.originLabel.size() <= 160 &&
+        d.destinationLabel is string && d.destinationLabel.size() >= 1 && d.destinationLabel.size() <= 160 &&
+        (!('originLat' in d) || isValidLatLng(d.originLat, d.originLng)) &&
+        (!('destLat' in d) || isValidLatLng(d.destLat, d.destLng)) &&
+        (!('currentLat' in d) || isValidLatLng(d.currentLat, d.currentLng)) &&
+        d.etaMinutes is number && d.etaMinutes >= 0 && d.etaMinutes <= 720 &&
+        (!('checkInIntervalMinutes' in d) || (d.checkInIntervalMinutes is number && d.checkInIntervalMinutes >= 1 && d.checkInIntervalMinutes <= 120)) &&
+        d.progressPercent is number && d.progressPercent >= 0 && d.progressPercent <= 100 &&
+        d.status in ['active', 'checkin_overdue', 'escalated', 'completed', 'cancelled'] &&
+        (!('routeSafetyEstimate' in d) || (d.routeSafetyEstimate is number && d.routeSafetyEstimate >= 0 && d.routeSafetyEstimate <= 100)) &&
+        (!('contactIds' in d) || (d.contactIds is list && d.contactIds.size() <= 10 && (d.contactIds.size() == 0 || d.contactIds[0] is string))) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyAlert(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.triggerType in ['manual_sos', 'voiceguard_ai', 'shake_sos', 'voice_command', 'missed_checkin', 'campus_sos'] &&
+        d.status in ['active', 'acknowledged', 'resolved', 'cancelled_false_positive', 'queued_offline'] &&
+        d.phoneResponse in ['vibration', 'alarm', 'both', 'silent'] &&
+        isValidLatLng(d.lat, d.lng) &&
+        d.radiusMeters is number && d.radiusMeters >= 50 && d.radiusMeters <= 5000 &&
+        (!('confidence' in d) || (d.confidence is number && d.confidence >= 0 && d.confidence <= 1)) &&
+        (!('detectedClass' in d) || (d.detectedClass is string && d.detectedClass.size() <= 80)) &&
+        d.deliveryMode in ['online_cloud', 'offline_local_queue', 'sms_fallback_pending', 'bluetooth_relay_attempted'] &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 400)) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidSafetyReport(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.title is string && d.title.size() >= 3 && d.title.size() <= 120 &&
+        d.category in ['poor_lighting', 'harassment', 'isolated_area', 'suspicious_activity', 'unsafe_transit', 'infrastructure'] &&
+        d.severity in ['low', 'medium', 'high'] &&
+        d.description is string && d.description.size() >= 5 && d.description.size() <= 800 &&
+        d.locationLabel is string && d.locationLabel.size() >= 2 && d.locationLabel.size() <= 160 &&
+        isValidLatLng(d.lat, d.lng) &&
+        (!('anonymous' in d) || d.anonymous is bool) &&
+        d.moderationStatus in ['pending', 'verified', 'rejected'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidSafePlace(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.name is string && d.name.size() >= 2 && d.name.size() <= 120 &&
+        d.type in ['police', 'hospital', 'assistance_point', 'safe_establishment', 'campus_helpdesk'] &&
+        d.address is string && d.address.size() >= 4 && d.address.size() <= 200 &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 32)) &&
+        (!('hours' in d) || (d.hours is string && d.hours.size() <= 80)) &&
+        isValidLatLng(d.lat, d.lng) &&
+        d.verificationStatus in ['pending', 'verified', 'rejected'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidUnsafeZone(d) {
+      return d.label is string && d.label.size() >= 2 && d.label.size() <= 120 &&
+        d.riskLevel in ['low', 'medium', 'high'] &&
+        d.lightingScore is number && d.lightingScore >= 0 && d.lightingScore <= 100 &&
+        d.activityScore is number && d.activityScore >= 0 && d.activityScore <= 100 &&
+        isValidLatLng(d.lat, d.lng) &&
+        d.radiusMeters is number && d.radiusMeters >= 20 && d.radiusMeters <= 5000 &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 300)) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidCampusProfile(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.campusName is string && d.campusName.size() >= 2 && d.campusName.size() <= 140 &&
+        d.campusRole in ['student', 'faculty', 'campus_security', 'campus_admin'] &&
+        (!('department' in d) || (d.department is string && d.department.size() <= 100)) &&
+        (!('emergencyDeskPhone' in d) || (d.emergencyDeskPhone is string && d.emergencyDeskPhone.size() <= 32)) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidCampusIncident(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.ticketCode is string && d.ticketCode.size() >= 4 && d.ticketCode.size() <= 24 &&
+        d.zone is string && d.zone.size() >= 2 && d.zone.size() <= 100 &&
+        d.category in ['lighting', 'stalking', 'harassment', 'trespassing', 'infrastructure', 'other'] &&
+        d.severity in ['low', 'medium', 'high'] &&
+        d.summary is string && d.summary.size() >= 5 && d.summary.size() <= 600 &&
+        (!('lat' in d) || isValidLatLng(d.lat, d.lng)) &&
+        d.status in ['submitted', 'investigating', 'resolved', 'closed'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidVolunteer(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.displayName is string && d.displayName.size() >= 2 && d.displayName.size() <= 100 &&
+        d.area is string && d.area.size() >= 2 && d.area.size() <= 120 &&
+        d.availability in ['daytime', 'evening', 'overnight', 'flexible'] &&
+        d.verificationStatus in ['pending', 'verified', 'rejected'] &&
+        d.optedInRadiusMeters is number && d.optedInRadiusMeters >= 200 && d.optedInRadiusMeters <= 5000 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyHistory(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.eventType in ['sos', 'voiceguard', 'journey', 'report', 'fake_call', 'evidence'] &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 140 &&
+        d.deliveryStatus in ['delivered', 'queued_offline', 'sms_fallback_attempted', 'cancelled', 'logged_local'] &&
+        (!('locationSummary' in d) || (d.locationSummary is string && d.locationSummary.size() <= 160)) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidNotification(d) {
+      return d.recipientId is string && d.recipientId.size() >= 1 && d.recipientId.size() <= 128 && d.recipientId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.kind in ['nearby_distress', 'checkin_reminder', 'report_update', 'system'] &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 120 &&
+        d.body is string && d.body.size() >= 2 && d.body.size() <= 400 &&
+        (!('approxDistanceMeters' in d) || (d.approxDistanceMeters is number && d.approxDistanceMeters >= 0 && d.approxDistanceMeters <= 10000)) &&
+        d.read is bool &&
+        d.responseAction in ['none', 'can_help', 'dismissed'] &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidEvidenceMetadata(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128 && d.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.label is string && d.label.size() >= 2 && d.label.size() <= 120 &&
+        d.mediaType in ['audio', 'video', 'note', 'photo'] &&
+        (!('durationSeconds' in d) || (d.durationSeconds is number && d.durationSeconds >= 0 && d.durationSeconds <= 3600)) &&
+        d.storageLocation in ['device_local_only', 'encrypted_vault_pending'] &&
+        (!('lat' in d) || isValidLatLng(d.lat, d.lng)) &&
+        (!('sha256Preview' in d) || (d.sha256Preview is string && d.sha256Preview.size() <= 80)) &&
+        d.sharedWithContacts is bool &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(d) {
+      return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128 && d.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 200 &&
+        d.role in ['admin', 'campus_security'] &&
+        d.active is bool &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidGuardianLink(d) {
+      return d.inviteCode is string && d.inviteCode.size() >= 6 && d.inviteCode.size() <= 20 && d.inviteCode.matches('^[A-Z0-9\\-]+$') &&
+        d.wardUid is string && d.wardUid.size() >= 1 && d.wardUid.size() <= 128 && d.wardUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.wardDisplayName is string && d.wardDisplayName.size() >= 1 && d.wardDisplayName.size() <= 120 &&
+        (!('wardPhone' in d) || (d.wardPhone is string && d.wardPhone.size() <= 32)) &&
+        d.guardianUid is string && d.guardianUid.size() <= 128 && (d.guardianUid == '' || d.guardianUid.matches('^[a-zA-Z0-9_\\-]+$')) &&
+        (!('guardianName' in d) || (d.guardianName is string && d.guardianName.size() <= 120)) &&
+        (!('guardianEmail' in d) || (d.guardianEmail is string && d.guardianEmail.size() <= 200)) &&
+        d.status in ['pending', 'active', 'revoked'] &&
+        d.shareLocation is bool &&
+        d.sharePhoneStatus is bool &&
+        d.shareAlerts is bool &&
+        (!('lastLat' in d) || isValidLatLng(d.lastLat, d.lastLng)) &&
+        (!('lastAccuracyMeters' in d) || (d.lastAccuracyMeters is number && d.lastAccuracyMeters >= 0 && d.lastAccuracyMeters <= 10000)) &&
+        (!('lastLocationSource' in d) || d.lastLocationSource in ['gps', 'demo_reference']) &&
+        (!('lastLocationLabel' in d) || (d.lastLocationLabel is string && d.lastLocationLabel.size() <= 160)) &&
+        (!('batteryPercent' in d) || (d.batteryPercent is number && d.batteryPercent >= 0 && d.batteryPercent <= 100)) &&
+        (!('batteryCharging' in d) || d.batteryCharging is bool) &&
+        (!('networkStatus' in d) || d.networkStatus in ['online', 'offline', 'low_power']) &&
+        (!('voiceGuardActive' in d) || d.voiceGuardActive is bool) &&
+        (!('activeJourneyStatus' in d) || d.activeJourneyStatus in ['none', 'active', 'checkin_overdue', 'escalated', 'completed']) &&
+        (!('activeJourneyDestination' in d) || (d.activeJourneyDestination is string && d.activeJourneyDestination.size() <= 160)) &&
+        (!('activeJourneyEtaMinutes' in d) || (d.activeJourneyEtaMinutes is number && d.activeJourneyEtaMinutes >= 0 && d.activeJourneyEtaMinutes <= 720)) &&
+        (!('activeJourneyProgress' in d) || (d.activeJourneyProgress is number && d.activeJourneyProgress >= 0 && d.activeJourneyProgress <= 100)) &&
+        (!('activeAlertStatus' in d) || d.activeAlertStatus in ['none', 'active', 'acknowledged', 'queued_offline']) &&
+        (!('activeAlertTrigger' in d) || (d.activeAlertTrigger is string && d.activeAlertTrigger.size() <= 60)) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    // 1. users (PII strictly owner or admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().keys().hasAll(['uid', 'displayName', 'email', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'uid', 'displayName', 'email', 'phone', 'role', 'accountStatus',
+          'safeWord', 'bloodGroup', 'medicalNotes', 'sosPhoneResponse',
+          'voiceGuardEnabled', 'shakeSosEnabled', 'lowBatteryMode',
+          'micConsentGranted', 'locationConsentGranted', 'backgroundLocationConsent',
+          'nearbyAlertOptIn', 'shareExactLocationOnlyWithContacts', 'escalationMinutes',
+          'themePreference', 'createdAt', 'updatedAt'
+        ]) &&
+        userId == request.auth.uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().accountStatus == 'active' &&
+        (incoming().role in ['user', 'student', 'guardian'] || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            userId == request.auth.uid &&
+            incoming().role == existing().role &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'phone', 'safeWord', 'bloodGroup', 'medicalNotes',
+              'sosPhoneResponse', 'voiceGuardEnabled', 'shakeSosEnabled',
+              'lowBatteryMode', 'micConsentGranted', 'locationConsentGranted',
+              'backgroundLocationConsent', 'nearbyAlertOptIn',
+              'shareExactLocationOnlyWithContacts', 'escalationMinutes',
+              'themePreference', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 2. trusted_contacts (PII strictly owner or admin)
+    match /trusted_contacts/{contactId} {
+      allow get: if isSignedIn() && isValidId(contactId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(contactId) && isValidTrustedContact(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'name', 'relationship', 'phone', 'priority', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'relationship', 'phone', 'email', 'priority', 'smsFallbackEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(contactId) && isValidTrustedContact(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relationship', 'phone', 'email', 'priority', 'smsFallbackEnabled', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(contactId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 3. journeys (owner or admin)
+    match /journeys/{journeyId} {
+      allow get: if isSignedIn() && isValidId(journeyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(journeyId) && isValidJourney(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'originLabel', 'destinationLabel', 'status', 'etaMinutes', 'progressPercent', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'originLabel', 'destinationLabel', 'originLat', 'originLng',
+          'destLat', 'destLng', 'currentLat', 'currentLng', 'etaMinutes',
+          'checkInIntervalMinutes', 'progressPercent', 'status',
+          'routeSafetyEstimate', 'contactIds', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(journeyId) && isValidJourney(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            !(existing().status in ['completed', 'cancelled']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentLat', 'currentLng', 'etaMinutes', 'progressPercent', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(journeyId);
+    }
+
+    // 4. emergency_alerts (owner or admin; terminal state locked)
+    match /emergency_alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(alertId) && isValidEmergencyAlert(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'triggerType', 'status', 'phoneResponse', 'lat', 'lng', 'radiusMeters', 'deliveryMode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'triggerType', 'status', 'phoneResponse', 'lat', 'lng',
+          'radiusMeters', 'confidence', 'detectedClass', 'deliveryMode', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status in ['active', 'queued_offline'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(alertId) && isValidEmergencyAlert(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().triggerType == existing().triggerType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            !(existing().status in ['resolved', 'cancelled_false_positive']) &&
+            incoming().status in ['active', 'resolved', 'cancelled_false_positive'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'deliveryMode', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(alertId);
+    }
+
+    // 5. safety_reports (verified readable by signed-in users; pending/rejected only owner or admin)
+    match /safety_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (
+        existing().moderationStatus == 'verified' || existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().moderationStatus == 'verified' || existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(reportId) && isValidSafetyReport(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'title', 'category', 'severity', 'description', 'locationLabel', 'lat', 'lng', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'title', 'category', 'severity', 'description', 'locationLabel', 'lat', 'lng', 'anonymous', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().moderationStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(reportId) && isValidSafetyReport(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            existing().moderationStatus == 'pending' &&
+            incoming().moderationStatus == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'locationLabel', 'severity', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 6. safe_places (verified readable; user suggestions start pending)
+    match /safe_places/{placeId} {
+      allow get: if isSignedIn() && isValidId(placeId) && (
+        existing().verificationStatus == 'verified' || existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().verificationStatus == 'verified' || existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(placeId) && isValidSafePlace(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'name', 'type', 'address', 'lat', 'lng', 'verificationStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'type', 'address', 'phone', 'hours', 'lat', 'lng', 'verificationStatus', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        (incoming().verificationStatus == 'pending' || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(placeId) && isValidSafePlace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(placeId);
+    }
+
+    // 7. unsafe_zones (admin-curated safety map overlay, no PII)
+    match /unsafe_zones/{zoneId} {
+      allow get: if isSignedIn() && isValidId(zoneId) && existing().riskLevel in ['low', 'medium', 'high'];
+      allow list: if isSignedIn() && existing().riskLevel in ['low', 'medium', 'high'];
+      allow create: if isAdmin() && isValidId(zoneId) && isValidUnsafeZone(incoming()) &&
+        incoming().keys().hasAll(['label', 'riskLevel', 'lightingScore', 'activityScore', 'lat', 'lng', 'radiusMeters', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['label', 'riskLevel', 'lightingScore', 'activityScore', 'lat', 'lng', 'radiusMeters', 'notes', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(zoneId) && isValidUnsafeZone(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(zoneId);
+    }
+
+    // 8. campus_profiles
+    match /campus_profiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && (existing().ownerId == request.auth.uid || isCampusSecurity());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isCampusSecurity());
+      allow create: if isSignedIn() && isValidId(profileId) && isValidCampusProfile(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'campusName', 'campusRole', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'campusName', 'campusRole', 'department', 'emergencyDeskPhone', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        (incoming().campusRole in ['student', 'faculty'] || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(profileId) && isValidCampusProfile(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().campusRole == existing().campusRole &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['campusName', 'department', 'emergencyDeskPhone', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(profileId);
+    }
+
+    // 9. campus_incidents
+    match /campus_incidents/{incidentId} {
+      allow get: if isSignedIn() && isValidId(incidentId) && (existing().ownerId == request.auth.uid || isCampusSecurity());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isCampusSecurity());
+      allow create: if isSignedIn() && isValidId(incidentId) && isValidCampusIncident(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'ticketCode', 'zone', 'category', 'severity', 'summary', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'ticketCode', 'zone', 'category', 'severity', 'summary', 'lat', 'lng', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(incidentId) && isValidCampusIncident(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ticketCode == existing().ticketCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isCampusSecurity() || (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'closed' &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['summary', 'zone', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(incidentId);
+    }
+
+    // 10. volunteers
+    match /volunteers/{volunteerId} {
+      allow get: if isSignedIn() && isValidId(volunteerId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(volunteerId) && isValidVolunteer(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'displayName', 'area', 'availability', 'verificationStatus', 'optedInRadiusMeters', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'displayName', 'area', 'availability', 'verificationStatus', 'optedInRadiusMeters', 'createdAt', 'updatedAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().verificationStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(volunteerId) && isValidVolunteer(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().verificationStatus == existing().verificationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['area', 'availability', 'optedInRadiusMeters', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(volunteerId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 11. emergency_history (append-only for users)
+    match /emergency_history/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(historyId) && isValidEmergencyHistory(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'eventType', 'title', 'deliveryStatus', 'createdAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'eventType', 'title', 'deliveryStatus', 'locationSummary', 'createdAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(historyId);
+    }
+
+    // 12. notifications (strictly recipient or admin)
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().recipientId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().recipientId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+        incoming().keys().hasAll(['recipientId', 'kind', 'title', 'body', 'read', 'responseAction', 'createdAt']) &&
+        incoming().keys().hasOnly(['recipientId', 'kind', 'title', 'body', 'approxDistanceMeters', 'read', 'responseAction', 'createdAt']) &&
+        (incoming().recipientId == request.auth.uid || isAdmin()) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().recipientId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read', 'responseAction']);
+      allow delete: if isSignedIn() && isValidId(notificationId) && (existing().recipientId == request.auth.uid || isAdmin());
+    }
+
+    // 13. evidence_records (metadata only, strictly owner or admin)
+    match /evidence_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(recordId) && isValidEvidenceMetadata(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'label', 'mediaType', 'storageLocation', 'sharedWithContacts', 'createdAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'label', 'mediaType', 'durationSeconds', 'storageLocation', 'lat', 'lng', 'sha256Preview', 'sharedWithContacts', 'createdAt']) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(recordId) && isValidEvidenceMetadata(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().ownerId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'sharedWithContacts']);
+      allow delete: if isSignedIn() && isValidId(recordId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 14. admin_users (strictly admin controlled)
+    match /admin_users/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) &&
+        incoming().keys().hasAll(['uid', 'email', 'role', 'active', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'role', 'active', 'createdAt']) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // 15. guardian_links (consent-based parent/guardian pairing & scoped telemetry snapshot)
+    match /guardian_links/{linkId} {
+      allow get: if isSignedIn() && isValidId(linkId) && (
+        existing().wardUid == request.auth.uid ||
+        existing().guardianUid == request.auth.uid ||
+        (isSignedIn() && existing().status == 'pending' && existing().guardianUid == '') ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().wardUid == request.auth.uid ||
+        existing().guardianUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(linkId) && isValidGuardianLink(incoming()) &&
+        incoming().keys().hasAll([
+          'inviteCode', 'wardUid', 'wardDisplayName', 'guardianUid',
+          'status', 'shareLocation', 'sharePhoneStatus', 'shareAlerts',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'inviteCode', 'wardUid', 'wardDisplayName', 'wardPhone',
+          'guardianUid', 'guardianName', 'guardianEmail', 'status',
+          'shareLocation', 'sharePhoneStatus', 'shareAlerts',
+          'lastLat', 'lastLng', 'lastAccuracyMeters', 'lastLocationSource', 'lastLocationLabel',
+          'batteryPercent', 'batteryCharging', 'networkStatus', 'voiceGuardActive',
+          'activeJourneyStatus', 'activeJourneyDestination', 'activeJourneyEtaMinutes', 'activeJourneyProgress',
+          'activeAlertStatus', 'activeAlertTrigger',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().wardUid == request.auth.uid &&
+        incoming().guardianUid == '' &&
+        incoming().inviteCode == linkId &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(linkId) && isValidGuardianLink(incoming()) &&
+        incoming().wardUid == existing().wardUid &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().wardUid == request.auth.uid &&
+            existing().status != 'revoked' &&
+            incoming().guardianUid == existing().guardianUid &&
+            (incoming().status == existing().status || incoming().status == 'revoked') &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'wardDisplayName', 'wardPhone', 'status',
+              'shareLocation', 'sharePhoneStatus', 'shareAlerts',
+              'lastLat', 'lastLng', 'lastAccuracyMeters', 'lastLocationSource', 'lastLocationLabel',
+              'batteryPercent', 'batteryCharging', 'networkStatus', 'voiceGuardActive',
+              'activeJourneyStatus', 'activeJourneyDestination', 'activeJourneyEtaMinutes', 'activeJourneyProgress',
+              'activeAlertStatus', 'activeAlertTrigger',
+              'updatedAt'
+            ])
+          ) || (
+            existing().status == 'pending' &&
+            existing().guardianUid == '' &&
+            incoming().guardianUid == request.auth.uid &&
+            incoming().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'guardianUid', 'guardianName', 'guardianEmail', 'status', 'updatedAt'
+            ])
+          ) || (
+            existing().guardianUid == request.auth.uid &&
+            existing().status == 'active' &&
+            existing().activeAlertStatus == 'active' &&
+            incoming().activeAlertStatus == 'acknowledged' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['activeAlertStatus', 'updatedAt'])
+          ) || (
+            existing().guardianUid == request.auth.uid &&
+            existing().status != 'revoked' &&
+            incoming().status == 'revoked' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(linkId) && (existing().wardUid == request.auth.uid || isAdmin());
+    }
+  }
+}

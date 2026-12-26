@@ -1,0 +1,770 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  Battery,
+  BatteryCharging,
+  Check,
+  Copy,
+  ExternalLink,
+  Lock,
+  MapPin,
+  PhoneCall,
+  RefreshCw,
+  Send,
+  Share2,
+  Shield,
+  Trash2,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { MEDIA_ASSETS } from '../data/demoData';
+import { PastelIconOrb } from '../components/PastelDecor';
+import { GuardianAccessManager } from './GuardianScreens';
+import type { EvidenceRecordItem, SafetyReportItem } from '../types/app';
+
+export const IncidentReportScreen: React.FC = () => {
+  const { submitSafetyReport, location, setScreen } = useApp();
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<SafetyReportItem['category']>('poor_lighting');
+  const [severity, setSeverity] = useState<SafetyReportItem['severity']>('medium');
+  const [locationLabel, setLocationLabel] = useState('South Crossing Footpath');
+  const [description, setDescription] = useState('');
+  const [anonymous, setAnonymous] = useState(true);
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-bold text-[#493B59]">Report Unsafe Location</h1>
+        <p className="text-sm text-[#6E5F7E] mt-1">
+          Reports enter admin moderation before affecting SafeRoute estimates to help prevent spam or false listings.
+        </p>
+      </div>
+
+      <form
+        className="pastel-card p-6 sm:p-7 space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          await submitSafetyReport({
+            title: title.trim(),
+            category,
+            severity,
+            locationLabel: locationLabel.trim(),
+            description: description.trim(),
+            lat: location.lat,
+            lng: location.lng,
+            anonymous,
+          });
+          setTitle('');
+          setDescription('');
+          setScreen('community');
+        }}
+      >
+        <label className="block text-xs font-bold text-[#6E5F7E]">
+          Short summary title
+          <input
+            required
+            minLength={3}
+            maxLength={120}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g., Streetlights out along service lane"
+            className="mt-1.5 w-full pastel-input px-4 py-2.5 text-sm"
+          />
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Category
+            <select value={category} onChange={(e) => setCategory(e.target.value as SafetyReportItem['category'])} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm">
+              <option value="poor_lighting">Poor Lighting</option>
+              <option value="isolated_area">Isolated Area</option>
+              <option value="harassment">Harassment</option>
+              <option value="suspicious_activity">Suspicious Activity</option>
+              <option value="unsafe_transit">Unsafe Transit Stop</option>
+              <option value="infrastructure">Infrastructure Damage</option>
+            </select>
+          </label>
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Severity
+            <select value={severity} onChange={(e) => setSeverity(e.target.value as SafetyReportItem['severity'])} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+        </div>
+        <label className="block text-xs font-bold text-[#6E5F7E]">
+          Location / landmark
+          <input required minLength={2} maxLength={160} value={locationLabel} onChange={(e) => setLocationLabel(e.target.value)} className="mt-1.5 w-full pastel-input px-4 py-2.5 text-sm" />
+        </label>
+        <label className="block text-xs font-bold text-[#6E5F7E]">
+          Details
+          <textarea
+            required
+            minLength={5}
+            maxLength={800}
+            rows={4}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Describe time of day, visibility, and what others should watch for."
+            className="mt-1.5 w-full pastel-input px-4 py-2.5 text-sm"
+          />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-[#6E5F7E] cursor-pointer">
+          <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} className="accent-[#6F53C4]" />
+          Submit anonymously (hide my name from community feed)
+        </label>
+        <button type="submit" className="px-7 py-3 rounded-full pastel-btn-primary text-sm font-display font-semibold cursor-pointer">
+          Submit Report for Review
+        </button>
+      </form>
+    </div>
+  );
+};
+
+export const EvidenceLockerScreen: React.FC = () => {
+  const { evidence, addEvidenceRecord, toggleEvidenceShare, deleteEvidenceRecord, location } = useApp();
+  const [label, setLabel] = useState('');
+  const [mediaType, setMediaType] = useState<EvidenceRecordItem['mediaType']>('audio');
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-bold text-[#493B59]">Evidence Locker</h1>
+        <p className="text-sm text-[#6E5F7E] mt-1">
+          Stores user-authorized evidence metadata (timestamp, coordinates, hash preview, and sharing controls). Raw media stays on-device by default.
+        </p>
+      </div>
+
+      <form
+        className="pastel-card p-6 grid grid-cols-1 sm:grid-cols-3 gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          await addEvidenceRecord({
+            label: label.trim() || 'Safety Record',
+            mediaType,
+            durationSeconds: mediaType === 'audio' ? 24 : 0,
+            storageLocation: 'device_local_only',
+            lat: location.lat,
+            lng: location.lng,
+            sharedWithContacts: false,
+          });
+          setLabel('');
+        }}
+      >
+        <input required value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Record label (e.g., Bus Stop Audio)" className="pastel-input px-3.5 py-2.5 text-xs" />
+        <select value={mediaType} onChange={(e) => setMediaType(e.target.value as EvidenceRecordItem['mediaType'])} className="pastel-input px-3.5 py-2.5 text-xs">
+          <option value="audio">Audio Clip (Local Metadata)</option>
+          <option value="video">Video Clip (Local Metadata)</option>
+          <option value="photo">Photo (Local Metadata)</option>
+          <option value="note">Incident Note</option>
+        </select>
+        <button type="submit" className="rounded-full pastel-btn-primary text-xs font-display font-semibold py-2.5 px-4 cursor-pointer">
+          Log Evidence Entry
+        </button>
+      </form>
+
+      <div className="pastel-card divide-y divide-[#F3E8F1]">
+        {evidence.map((item) => (
+          <div key={item.id} className="p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <PastelIconOrb tone="lavender" size="sm">
+                <Lock className="w-4 h-4" />
+              </PastelIconOrb>
+              <div className="space-y-1">
+                <p className="font-display text-sm font-semibold text-[#493B59]">{item.label}</p>
+                <p className="text-xs text-[#8A7B99] font-mono tabular-nums">
+                  {item.mediaType} · {item.storageLocation.replace(/_/g, ' ')} · SHA {item.sha256Preview} · {item.lat.toFixed(4)}, {item.lng.toFixed(4)}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleEvidenceShare(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border cursor-pointer ${
+                  item.sharedWithContacts
+                    ? 'border-[#BFE8CE] text-[#1E5C41] bg-[#E4F5EA]'
+                    : 'border-[#EFE4EE] text-[#6E5F7E] bg-white'
+                }`}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                {item.sharedWithContacts ? 'Shared with Contacts' : 'Private'}
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteEvidenceRecord(item.id)}
+                className="p-2 rounded-full text-[#8A7B99] hover:text-[#E64560] hover:bg-[#FFDFDA] cursor-pointer"
+                aria-label="Delete evidence entry"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+interface ChatMsg {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export const AiAssistantScreen: React.FC = () => {
+  const { location, operationalMode, activeJourney, voiceGuard, batteryPercent } = useApp();
+  const [messages, setMessages] = useState<ChatMsg[]>([
+    {
+      role: 'assistant',
+      text: 'Hello, I am the SafeCircle AI Safety Assistant. Ask me for calm step-by-step guidance, late-night commute planning tips, how to use VoiceGuard or Offline Mode, or de-escalation advice. In immediate danger, always call 112 / 911 first.',
+    },
+  ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const sendMessage = async (textOverride?: string) => {
+    const query = (textOverride ?? input).trim();
+    if (!query || loading) return;
+    setError(null);
+    const nextHistory: ChatMsg[] = [...messages, { role: 'user', text: query }];
+    setMessages(nextHistory);
+    setInput('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/ai/safety-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: query,
+          context: {
+            locationLabel: `${location.source} (${location.lat.toFixed(4)}, ${location.lng.toFixed(4)})`,
+            networkMode: operationalMode,
+            activeJourney: Boolean(activeJourney),
+            voiceGuardActive: voiceGuard.active,
+            batteryPercent,
+          },
+          history: nextHistory.slice(-8),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not reach AI Safety Assistant.');
+      }
+      setMessages((prev) => [...prev, { role: 'assistant', text: data.reply }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Network error calling AI assistant.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const quickPrompts = [
+    'How should I prepare for a late evening walk home?',
+    'What works in SafeCircle if I lose internet and cellular service?',
+    'Someone seems to be following me near a bus stop. What should I do?',
+  ];
+
+  return (
+    <div className="max-w-4xl space-y-5">
+      <div>
+        <p className="text-xs font-bold text-[#6F53C4]">Calm Safety Companion</p>
+        <h1 className="font-display text-3xl font-bold text-[#493B59] mt-0.5">AI Safety Assistant</h1>
+        <p className="text-sm text-[#6E5F7E] mt-1">
+          Powered by server-side Gemini AI for calm emergency guidance and app help. Never claims alerts were sent on your behalf.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {quickPrompts.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => sendMessage(p)}
+            className="text-left text-xs font-semibold rounded-full border border-[#E6D9F6] bg-white px-4 py-2 text-[#493B59] hover:bg-[#F1E9FF] transition-colors cursor-pointer"
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+
+      <div className="pastel-card flex flex-col min-h-[420px] overflow-hidden">
+        <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[480px] bg-gradient-to-b from-[#FFFBF8] via-[#FFF6FA]/70 to-[#F3EEFF]/60">
+          {messages.map((m, idx) => (
+            <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div
+                className={`max-w-[85%] rounded-[22px] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm ${
+                  m.role === 'user'
+                    ? 'bg-gradient-to-br from-[#C986D6] via-[#8B68E0] to-[#6D89E8] text-white'
+                    : 'bg-white/95 text-[#493B59] border border-white'
+                }`}
+              >
+                {m.text}
+              </div>
+            </div>
+          ))}
+          {loading && <p className="text-xs font-semibold text-[#8A7B99]">Thinking gently...</p>}
+          {error && (
+            <div className="rounded-2xl border border-[#F5B7AC] bg-[#FFDFDA] p-3.5 text-xs font-semibold text-[#8A291F]">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <form
+          className="border-t border-[#EFE4EE] bg-white p-3.5 flex items-center gap-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendMessage();
+          }}
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask for safety advice or help using SafeCircle..."
+            className="flex-1 pastel-input rounded-full px-4 py-2.5 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            className="inline-flex items-center gap-1.5 rounded-full pastel-btn-primary disabled:opacity-50 px-5 py-2.5 text-sm font-display font-semibold cursor-pointer"
+          >
+            <Send className="w-4 h-4" />
+            Send
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export const EmergencyHistoryScreen: React.FC = () => {
+  const { history } = useApp();
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-bold text-[#493B59]">Emergency & Safety History</h1>
+        <p className="text-sm text-[#6E5F7E] mt-1">
+          Timeline of SOS alerts, VoiceGuard drills, completed journeys, incident reports, and delivery outcomes.
+        </p>
+      </div>
+      <div className="pastel-card overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-[#EFE4EE] bg-[#FAF6FF]/70 text-xs font-bold text-[#6E5F7E]">
+            <tr>
+              <th className="py-3.5 px-5">Event</th>
+              <th className="py-3.5 px-4">Type</th>
+              <th className="py-3.5 px-4">Delivery</th>
+              <th className="py-3.5 px-4 text-right">Time</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#F3E8F1]">
+            {history.map((h) => (
+              <tr key={h.id} className="hover:bg-[#FFF8FC]/80 transition-colors">
+                <td className="py-3.5 px-5">
+                  <p className="font-display font-semibold text-[#493B59]">{h.title}</p>
+                  <p className="text-xs text-[#6E5F7E]">{h.locationSummary}</p>
+                </td>
+                <td className="py-3.5 px-4 text-xs font-semibold capitalize text-[#6E5F7E]">{h.eventType}</td>
+                <td className="py-3.5 px-4 text-xs font-bold capitalize text-[#6F53C4]">
+                  {h.deliveryStatus.replace(/_/g, ' ')}
+                </td>
+                <td className="py-3.5 px-4 text-xs text-[#8A7B99] text-right tabular-nums">
+                  {new Date(h.createdAtIso).toLocaleString()}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export const UserProfileScreen: React.FC = () => {
+  const { profile, updateProfile, scheduleFakeCall, firebaseUser, signOutUser, shakeSos, setShakeSosEnabled, setScreen } = useApp();
+  const [name, setName] = useState(profile.displayName);
+  const [phone, setPhone] = useState(profile.phone);
+  const [safeWord, setSafeWord] = useState(profile.safeWord);
+  const [bloodGroup, setBloodGroup] = useState(profile.bloodGroup);
+  const [medicalNotes, setMedicalNotes] = useState(profile.medicalNotes);
+  const [fakeCaller, setFakeCaller] = useState('Mom');
+  const [fakeDelay, setFakeDelay] = useState(5);
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div className="rounded-[34px] border-2 border-white bg-gradient-to-r from-[#FFE5F1] via-[#FFF9F4] to-[#EFE8FF] shadow-[0_18px_40px_-16px_rgba(116,86,201,0.22)] p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="p-1 rounded-[26px] bg-gradient-to-br from-white via-[#FDE8F2] to-[#E1F7EB] shadow-md">
+            <img
+              src={MEDIA_ASSETS.userAvatar}
+              alt={profile.displayName}
+              referrerPolicy="no-referrer"
+              className="w-20 h-20 rounded-[22px] object-cover"
+            />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-bold text-[#493B59]">{profile.displayName}</h1>
+            <p className="text-xs font-semibold text-[#6E5F7E] mt-0.5">
+              {profile.email} · {profile.role} · {firebaseUser ? 'Firebase Authenticated' : 'Demo Profile'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={signOutUser}
+          className="px-5 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] cursor-pointer"
+        >
+          Sign Out
+        </button>
+      </div>
+
+      <form
+        className="pastel-card p-6 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          updateProfile({ displayName: name, phone, safeWord, bloodGroup, medicalNotes });
+        }}
+      >
+        <h2 className="font-display text-lg font-semibold text-[#493B59]">Emergency Profile & Preferences</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Display Name
+            <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
+          </label>
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Phone
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
+          </label>
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Voice Command Safe Word
+            <input value={safeWord} onChange={(e) => setSafeWord(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
+          </label>
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Blood Group
+            <input value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
+          </label>
+        </div>
+        <label className="block text-xs font-bold text-[#6E5F7E]">
+          Emergency Medical Notes
+          <textarea rows={2} value={medicalNotes} onChange={(e) => setMedicalNotes(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EFE4EE] bg-[#FAF6FF]/70 px-4 py-3">
+          <label className="flex items-center gap-2.5 text-xs font-semibold text-[#493B59] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={shakeSos.enabled}
+              onChange={(e) => setShakeSosEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[#6F53C4]"
+            />
+            <span>
+              Enable Shake-to-SOS ({shakeSos.requiredShakes} {shakeSos.sensitivity} shakes ·{' '}
+              {shakeSos.countdownSeconds === 0 ? 'instant' : `${shakeSos.countdownSeconds}s cancel`})
+            </span>
+          </label>
+          <button
+            type="button"
+            onClick={() => setScreen('sos')}
+            className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+          >
+            Calibrate &amp; Test
+          </button>
+        </div>
+        <button type="submit" className="px-6 py-2.5 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer">
+          Save Changes
+        </button>
+      </form>
+
+      <div className="pastel-card p-6 space-y-3">
+        <h2 className="font-display text-base font-semibold text-[#493B59] flex items-center gap-2.5">
+          <PastelIconOrb tone="blue" size="sm">
+            <PhoneCall className="w-4 h-4" />
+          </PastelIconOrb>
+          Schedule Fake Incoming Call
+        </h2>
+        <div className="flex flex-wrap gap-3 items-center">
+          <input value={fakeCaller} onChange={(e) => setFakeCaller(e.target.value)} placeholder="Caller name" className="pastel-input px-3.5 py-2 text-xs" />
+          <input type="number" min={1} max={120} value={fakeDelay} onChange={(e) => setFakeDelay(Number(e.target.value))} className="w-24 pastel-input px-3.5 py-2 text-xs tabular-nums" />
+          <span className="text-xs font-semibold text-[#6E5F7E]">sec delay</span>
+          <button
+            type="button"
+            onClick={() => scheduleFakeCall(fakeCaller || 'Mom', 'Mobile · Safe Exit', fakeDelay)}
+            className="px-5 py-2 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+          >
+            Schedule Fake Call
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const PrivacySettingsScreen: React.FC = () => {
+  const { profile, updateProfile } = useApp();
+  const toggles: { key: keyof typeof profile; title: string; desc: string }[] = [
+    { key: 'locationConsentGranted', title: 'Foreground GPS Location Consent', desc: 'Required for SafeRoute scoring, SafeSpot distances, and active SOS coordinates.' },
+    { key: 'backgroundLocationConsent', title: 'Background Location Consent', desc: 'Used only during active SafeCircle journeys on supported native Android builds.' },
+    { key: 'micConsentGranted', title: 'On-Device Microphone Consent (VoiceGuard)', desc: 'Audio stays on device in memory by default. Never continuously uploaded.' },
+    { key: 'nearbyAlertOptIn', title: 'Receive Anonymized 1 km Nearby Alerts', desc: 'Opt in to receive community distress notices within 1 km without seeing victim identity.' },
+    { key: 'shareExactLocationOnlyWithContacts', title: 'Mask Exact Location from Public Network', desc: 'Unverified users see only approximate distance; exact GPS goes only to trusted contacts.' },
+  ];
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-bold text-[#493B59]">Privacy & Permission Controls</h1>
+        <p className="text-sm text-[#6E5F7E] mt-1">
+          Explicit, revocable consent controls for location, microphone, and community safety visibility.
+        </p>
+      </div>
+      <div className="pastel-card divide-y divide-[#F3E8F1]">
+        {toggles.map((t) => (
+          <label key={t.key} className="p-5 flex items-start justify-between gap-4 cursor-pointer">
+            <div>
+              <p className="font-display text-sm font-semibold text-[#493B59]">{t.title}</p>
+              <p className="text-xs text-[#6E5F7E] mt-1">{t.desc}</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(profile[t.key])}
+              onChange={(e) => updateProfile({ [t.key]: e.target.checked })}
+              className="mt-1 h-4 w-4 accent-[#6F53C4] shrink-0"
+            />
+          </label>
+        ))}
+      </div>
+      <GuardianAccessManager />
+    </div>
+  );
+};
+
+export const BatteryNetworkScreen: React.FC = () => {
+  const {
+    operationalMode,
+    isOnline,
+    simulateOffline,
+    setSimulateOffline,
+    simulateLowBattery,
+    setSimulateLowBattery,
+    lowBatteryWarningActive,
+    offlineWarningActive,
+    batteryPercent,
+    batteryCharging,
+    lastKnownLocation,
+    refreshGpsLocation,
+    profile,
+    updateProfile,
+    offlineQueue,
+    retryOfflineQueue,
+    removeFromOfflineQueue,
+    showToast,
+  } = useApp();
+  const [copiedLastLoc, setCopiedLastLoc] = useState(false);
+
+  const copyLastLoc = async () => {
+    try {
+      await navigator.clipboard.writeText(`${lastKnownLocation.lat.toFixed(5)}, ${lastKnownLocation.lng.toFixed(5)}`);
+      setCopiedLastLoc(true);
+      showToast('Last known location copied.', 'success');
+      window.setTimeout(() => setCopiedLastLoc(false), 2000);
+    } catch {
+      showToast('Could not copy coordinates.', 'warn');
+    }
+  };
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-bold text-[#493B59]">Battery, Network & Offline Mode</h1>
+        <p className="text-sm text-[#6E5F7E] mt-1">
+          Test online, offline, and low-battery warnings. GPS works offline and your last known location is cached locally.
+        </p>
+      </div>
+
+      {(lowBatteryWarningActive || offlineWarningActive) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {lowBatteryWarningActive && (
+            <div className="rounded-3xl border border-[#F5B7AC] bg-[#FFDFDA] p-4 flex items-start gap-3 text-[#7D271E]">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+              <div className="text-xs space-y-1">
+                <p className="font-display font-bold text-sm">Low Battery Warning ({batteryPercent}%)</p>
+                <p>
+                  Low-power protection active. Last location ({lastKnownLocation.lat.toFixed(4)}, {lastKnownLocation.lng.toFixed(4)}) is cached.
+                </p>
+              </div>
+            </div>
+          )}
+          {offlineWarningActive && (
+            <div className="rounded-3xl border border-[#F3D5A3] bg-[#FFF1D9] p-4 flex items-start gap-3 text-[#6B4B16]">
+              <WifiOff className="w-5 h-5 shrink-0 mt-0.5" />
+              <div className="text-xs space-y-1">
+                <p className="font-display font-bold text-sm">Offline Warning — No Internet</p>
+                <p>
+                  Alerts queue locally until reconnected. Last location ({lastKnownLocation.lat.toFixed(4)}, {lastKnownLocation.lng.toFixed(4)}) saved on device.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="rounded-[28px] border-2 border-white bg-gradient-to-br from-[#EEFAF3] via-[#FFFFFF] to-[#E2F2FF] p-5 space-y-1 shadow-[0_10px_24px_-14px_rgba(78,186,136,0.28)]">
+          <p className="text-xs font-bold text-[#287D58]">Operational Mode</p>
+          <p className="font-display text-lg font-bold capitalize flex items-center gap-2 text-[#493B59]">
+            {isOnline ? <Wifi className="w-4 h-4 text-[#2D8A64]" /> : <WifiOff className="w-4 h-4 text-[#C2781A]" />}
+            {operationalMode.replace('_', ' ')}
+          </p>
+        </div>
+        <div className="rounded-[28px] border-2 border-white bg-gradient-to-br from-[#F7F1FF] via-[#FFFFFF] to-[#FDE8F2] p-5 space-y-1 shadow-[0_10px_24px_-14px_rgba(143,108,224,0.28)]">
+          <p className="text-xs font-bold text-[#6646BF]">Battery Status</p>
+          <p className={`font-display text-lg font-bold tabular-nums flex items-center gap-2 ${lowBatteryWarningActive ? 'text-[#C83752]' : 'text-[#493B59]'}`}>
+            {batteryCharging ? <BatteryCharging className="w-4 h-4 text-[#7456C9]" /> : <Battery className="w-4 h-4" />}
+            {batteryPercent}% {batteryCharging ? '(Charging)' : lowBatteryWarningActive ? '(Low)' : ''}
+          </p>
+        </div>
+        <div className="rounded-[28px] border-2 border-white bg-gradient-to-br from-[#FFFBF0] via-[#FFFFFF] to-[#FFE7DF] p-5 space-y-1 shadow-[0_10px_24px_-14px_rgba(232,175,78,0.28)]">
+          <p className="text-xs font-bold text-[#9E6A1A]">Pending Offline Queue</p>
+          <p className="font-display text-lg font-bold tabular-nums text-[#493B59]">{offlineQueue.length} item(s)</p>
+        </div>
+      </div>
+
+      <div className="pastel-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-base font-semibold inline-flex items-center gap-2 text-[#493B59]">
+            <MapPin className="w-4 h-4 text-[#2D8A64]" />
+            Last Known Location (Cached Offline)
+          </h2>
+          <p className="text-xs text-[#6E5F7E]">
+            {lastKnownLocation.label} ·{' '}
+            <span className="font-mono tabular-nums">
+              {lastKnownLocation.lat.toFixed(5)}, {lastKnownLocation.lng.toFixed(5)}
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <button type="button" onClick={refreshGpsLocation} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#EFE4EE] font-bold text-[#493B59] hover:bg-[#F7F1FA] cursor-pointer">
+            <RefreshCw className="w-3.5 h-3.5" />
+            Refresh GPS
+          </button>
+          <button type="button" onClick={copyLastLoc} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#EFE4EE] font-bold text-[#493B59] hover:bg-[#F7F1FA] cursor-pointer">
+            {copiedLastLoc ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedLastLoc ? 'Copied' : 'Copy'}
+          </button>
+          <a
+            href={`https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] text-white font-bold"
+          >
+            Open Maps
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+      </div>
+
+      <div className="pastel-card p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#493B59]">Simulate Offline Condition</h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              Test local emergency storage and offline banners without disconnecting Wi-Fi.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSimulateOffline(!simulateOffline)}
+            className={`px-5 py-2 rounded-full text-xs font-bold cursor-pointer border ${
+              simulateOffline
+                ? 'bg-[#FFF1D9] text-[#6B4B16] border-[#F3D5A3]'
+                : 'bg-white border-[#EFE4EE] text-[#493B59]'
+            }`}
+          >
+            {simulateOffline ? 'Exit Offline Simulation' : 'Simulate No Internet'}
+          </button>
+        </div>
+
+        <div className="pt-4 border-t border-[#F3E8F1] flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#493B59]">Simulate Low Battery (12%)</h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              Preview low-battery alerts and automatic last-location sync.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSimulateLowBattery(!simulateLowBattery)}
+            className={`px-5 py-2 rounded-full text-xs font-bold cursor-pointer border ${
+              simulateLowBattery
+                ? 'pastel-btn-sos border-transparent'
+                : 'bg-white border-[#EFE4EE] text-[#493B59]'
+            }`}
+          >
+            {simulateLowBattery ? 'Restore Battery Level' : 'Simulate Low Battery'}
+          </button>
+        </div>
+
+        <div className="pt-4 border-t border-[#F3E8F1] space-y-2">
+          <p className="text-xs font-bold text-[#6E5F7E]">Low-Battery Optimization Policy</p>
+          <div className="grid grid-cols-3 gap-2 max-w-md">
+            {(['auto', 'always', 'off'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => updateProfile({ lowBatteryMode: m })}
+                className={`py-2 px-3 rounded-full border text-xs font-bold capitalize cursor-pointer ${
+                  profile.lowBatteryMode === m
+                    ? 'border-[#CDB7FA] bg-[#F1E9FF] text-[#5B41A8]'
+                    : 'border-[#EFE4EE] bg-white text-[#6E5F7E]'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="pastel-card p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-base font-semibold text-[#493B59]">Local Retry Queue</h2>
+          <button
+            type="button"
+            onClick={retryOfflineQueue}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry Sync Now
+          </button>
+        </div>
+        {offlineQueue.length === 0 ? (
+          <p className="text-xs font-semibold text-[#287D58] flex items-center gap-2">
+            <Shield className="w-4 h-4" />
+            All alerts synchronized. No pending offline events.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#F3E8F1]">
+            {offlineQueue.map((item) => (
+              <div key={item.localId} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="font-bold text-[#493B59] capitalize">{item.alert.triggerType.replace(/_/g, ' ')}</p>
+                  <p className="text-[#6E5F7E] font-mono">
+                    {item.alert.lat.toFixed(4)}, {item.alert.lng.toFixed(4)} · SMS prepared: {item.smsPrepared ? 'yes' : 'no'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeFromOfflineQueue(item.localId)}
+                  className="text-[#E64560] font-bold hover:underline cursor-pointer"
+                >
+                  Discard
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,11 @@
+{
+  "name": "Remix SAFECIRCLE prototype2",
+  "description": "Mobile-first AI-powered women safety ecosystem with SafeRoute scoring, SafeCircle live journey tracking, SafeSpot nearby assistance, CampusShield, VoiceGuard acoustic monitoring, offline SOS queue, and an admin console.",
+  "requestFramePermissions": [
+    "geolocation",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
