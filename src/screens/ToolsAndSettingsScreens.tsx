@@ -19,6 +19,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { triggerHaptic } from '../lib/haptics';
 import { EmergencyQrModal, EmergencyQrScanView } from '../components/EmergencyQrModal';
 import { MEDIA_ASSETS } from '../data/demoData';
 import { PastelIconOrb } from '../components/PastelDecor';
@@ -385,7 +386,21 @@ export const EmergencyHistoryScreen: React.FC = () => {
 };
 
 export const UserProfileScreen: React.FC = () => {
-  const { profile, updateProfile, scheduleFakeCall, firebaseUser, signOutUser, shakeSos, setShakeSosEnabled, setScreen, contacts } = useApp();
+  const {
+    profile,
+    updateProfile,
+    scheduleFakeCall,
+    firebaseUser,
+    signOutUser,
+    shakeSos,
+    setShakeSosEnabled,
+    setScreen,
+    contacts,
+    hapticsEnabled,
+    hapticsSupported,
+    toggleHaptics,
+    showToast,
+  } = useApp();
   const [name, setName] = useState(profile.displayName);
   const [phone, setPhone] = useState(profile.phone);
   const [homeAddress, setHomeAddress] = useState(profile.homeAddress || '');
@@ -517,6 +532,33 @@ export const UserProfileScreen: React.FC = () => {
             className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
           >
             Calibrate &amp; Test
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EFE4EE] bg-[#FAF6FF]/70 px-4 py-3">
+          <label className="flex items-center gap-2.5 text-xs font-semibold text-[#493B59] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={hapticsEnabled}
+              onChange={toggleHaptics}
+              className="h-4 w-4 accent-[#6F53C4]"
+            />
+            <span>
+              Enable Haptic Feedback (vibration on taps &amp; SOS alerts ·{' '}
+              {hapticsSupported ? 'Supported on this device' : 'Desktop/browser fallback'})
+            </span>
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              const ok = triggerHaptic('sos', true);
+              showToast(
+                ok ? 'Triggered test SOS haptic vibration.' : 'Vibration API not supported in this browser.',
+                ok ? 'success' : 'info',
+              );
+            }}
+            className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+          >
+            Test Haptic
           </button>
         </div>
         <button type="submit" className="px-6 py-2.5 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer">
