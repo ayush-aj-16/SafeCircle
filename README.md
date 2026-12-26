@@ -13,8 +13,12 @@ A full-stack, mobile-first AI-powered women safety platform combining **SafeRout
 | **Database & Auth** | Firebase Authentication (Google Sign-In) + Cloud Firestore with hardened rules (`firestore.rules`) |
 | **Maps & Routing** | `@vis.gl/react-google-maps` (`AdvancedMarker`, Routes/Polyline overlays, `DEMO_MAP_ID`, offline coordinate plot fallback), Haversine distance, Dijkstra weighted corridor scoring (`src/lib/safetyMath.ts`) |
 | **On-Device Audio & SOS** | Browser Web Audio API distress detector prototype (`src/lib/audioEngine.ts`), configurable alarm/vibration/silent response, DeviceMotion Shake-to-SOS, Fake Call screen |
-| **Parent Alerts & Read Receipts** | Automated Guardian alert messages for `<10%` battery, sudden location off/loss, and 12-hour inactivity, with `Read by Parent` / `Unread` status tracking (`src/context/AppContext.tsx`, `src/screens/GuardianScreens.tsx`) |
-| **Nearby Emergency Services** | Nearest Hospital & Police Station finder by active coordinates on Dashboard & SafeSpot (`src/screens/DashboardAndSos.tsx`, `src/screens/NavigationScreens.tsx`) |
+| **SOS Live Media & Auto-Flash** | Automatic front & rear camera video, microphone capture, live GPS + timestamp overlay, and dark-area auto-flash/torch (`src/lib/sosMediaEngine.ts`, `src/screens/DashboardAndSos.tsx`) |
+| **SafeRoute Network & Comparison** | Side-by-side safest route comparison with `Online` / `Available` / `Offline` network status ahead, destination ETA, and network-preferred routing (`src/lib/safetyMath.ts`, `src/screens/NavigationScreens.tsx`) |
+| **Parent Alerts, Chat & Read Receipts** | Automated Guardian alerts for `<10%` battery, location off/loss, and 12h inactivity; two-way User ↔ Parent chat with read receipts and highlighted preloaded urgent location message (`src/context/AppContext.tsx`, `src/screens/GuardianScreens.tsx`) |
+| **Nearby Essentials & SafeSpot** | Nearest Hospital, Medical/Pharmacy, Public Toilet/Washroom, and Police Station finder by active GPS coordinates (`src/screens/DashboardAndSos.tsx`, `src/screens/NavigationScreens.tsx`) |
+| **Journey Arrival Check & Reviews** | "Have you reached safely?" confirmation after journey completion (`src/screens/NavigationScreens.tsx`) and 1–5 star community corridor reviews (`src/screens/SafetyModulesScreens.tsx`) |
+| **Accessibility & Bilingual UI** | Session-enabled **Voice Touch Assist** (`speechSynthesis` on touch/focus for low-vision users) and English / Hindi (`EN / हिं`) language switcher (`src/lib/i18n.ts`, `src/App.tsx`) |
 | **Offline Queue** | `localStorage` emergency retry queue + `sms:` URI fallback builder (`src/lib/offlineQueue.ts`) |
 | **Native Companion Blueprints** | Kotlin Android foreground service (`native/android/SafeCircleForegroundService.kt`) and React Native + TFLite integration module (`native/react-native/voiceGuardTflite.ts`) |
 
