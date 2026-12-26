@@ -50,6 +50,74 @@ import { PastelIconOrb } from '../components/PastelDecor';
 import { ShakeSosCard } from '../components/ShakeSosCard';
 import type { PhoneResponseMode } from '../types/app';
 
+const AmbulanceEmergencyModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  nearestHospitalName?: string;
+  lat: number;
+  lng: number;
+  onConfirmDispatch: () => void;
+}> = ({ open, onClose, nearestHospitalName, lat, lng, onConfirmDispatch }) => {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-[28px] bg-white border-2 border-[#F5B7AC] shadow-2xl p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#FFE3DC] text-[#C83752] flex items-center justify-center shrink-0">
+              <Hospital className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-[#C83752]">Ambulance Emergency</p>
+              <h2 className="font-display text-lg font-bold text-[#493B59]">Do you need an Ambulance?</h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-1 rounded-full bg-[#FAF7FC] text-xs font-bold text-[#6E5F7E] cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+
+        <p className="text-xs text-[#6E5F7E] leading-relaxed">
+          Call emergency ambulance services directly or notify your parent/guardian with your live GPS coordinates ({lat.toFixed(4)}, {lng.toFixed(4)})
+          {nearestHospitalName ? ` near ${nearestHospitalName}` : ''}.
+        </p>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <a
+            href="tel:108"
+            className="inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-2xl pastel-btn-sos text-xs font-display font-bold"
+          >
+            <PhoneCall className="w-4 h-4" />
+            Call 108 (Ambulance)
+          </a>
+          <a
+            href="tel:102"
+            className="inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-2xl bg-[#FFF3EF] border border-[#F8D6CC] text-[#9C3325] text-xs font-bold"
+          >
+            <PhoneCall className="w-4 h-4" />
+            Call 102 (Medical)
+          </a>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onConfirmDispatch();
+            onClose();
+          }}
+          className="w-full py-3 px-4 rounded-2xl bg-[#2D8A64] text-white text-xs font-display font-bold cursor-pointer hover:brightness-105"
+        >
+          Yes, Alert Parent &amp; Share GPS for Ambulance
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const DashboardScreen: React.FC = () => {
   const {
     profile,
@@ -79,6 +147,7 @@ export const DashboardScreen: React.FC = () => {
     familyChatMessages,
     sendFamilyChatMessage,
     markFamilyChatRead,
+    sendParentMessage,
     deleteFamilyChatMessage,
     clearFamilyChatHistory,
     contactEscalation,
@@ -88,6 +157,7 @@ export const DashboardScreen: React.FC = () => {
     t,
   } = useApp();
   const [chatDraft, setChatDraft] = useState('');
+  const [ambulanceOpen, setAmbulanceOpen] = useState(false);
 
   useEffect(() => {
     markFamilyChatRead('user');
@@ -404,13 +474,23 @@ export const DashboardScreen: React.FC = () => {
               </PastelIconOrb>
               {t('nearbyHospitalsPolice')}
             </h2>
-            <button
-              type="button"
-              onClick={() => setScreen('safespot')}
-              className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
-            >
-              All SafeSpots
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setAmbulanceOpen(true)}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FFE3DC] border border-[#F5B7AC] text-[11px] font-bold text-[#9C3325] cursor-pointer"
+              >
+                <Hospital className="w-3 h-3" />
+                Ambulance (108)
+              </button>
+              <button
+                type="button"
+                onClick={() => setScreen('safespot')}
+                className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+              >
+                All SafeSpots
+              </button>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -787,6 +867,19 @@ export const DashboardScreen: React.FC = () => {
           </div>
         </section>
       </div>
+      <AmbulanceEmergencyModal
+        open={ambulanceOpen}
+        onClose={() => setAmbulanceOpen(false)}
+        nearestHospitalName={nearestHospital?.name}
+        lat={location.lat}
+        lng={location.lng}
+        onConfirmDispatch={() => {
+          const mapsUrl = `https://maps.google.com/?q=${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
+          const msg = `Ambulance emergency requested. Location: ${mapsUrl}${nearestHospital ? ` (Nearest hospital: ${nearestHospital.name})` : ''}.`;
+          sendParentMessage('manual', 'Ambulance Emergency Requested', msg);
+          sendFamilyChatMessage('user', msg);
+        }}
+      />
     </div>
   );
 };
@@ -805,12 +898,15 @@ export const SosScreen: React.FC = () => {
     setScreen,
     addEvidenceRecord,
     showToast,
+    sendParentMessage,
+    sendFamilyChatMessage,
     voiceSosEnabled,
     voiceSosLastHeard,
     toggleVoiceSos,
     t,
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [sosAmbulanceOpen, setSosAmbulanceOpen] = useState(false);
 
   // Live SOS front + rear camera, mic, auto-flash, and timestamped recording
   const rearVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -1214,6 +1310,14 @@ export const SosScreen: React.FC = () => {
                 {voiceSosEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
                 {voiceSosEnabled ? 'Voice SOS: ON (Listening for "Help" / "SOS")' : 'Turn On Voice-Activated SOS'}
               </button>
+              <button
+                type="button"
+                onClick={() => setSosAmbulanceOpen(true)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFF3EF] border border-[#F5B7AC] text-[#9C3325] text-xs font-display font-bold cursor-pointer hover:brightness-97"
+              >
+                <Hospital className="w-4 h-4" />
+                Ask for Ambulance (108)
+              </button>
               {voiceSosEnabled && voiceSosLastHeard && (
                 <p className="text-[11px] font-mono text-[#6E5F7E]">
                   Heard: &ldquo;{voiceSosLastHeard}&rdquo;
@@ -1280,6 +1384,18 @@ export const SosScreen: React.FC = () => {
       )}
 
       <ShakeSosCard />
+      <AmbulanceEmergencyModal
+        open={sosAmbulanceOpen}
+        onClose={() => setSosAmbulanceOpen(false)}
+        lat={location.lat}
+        lng={location.lng}
+        onConfirmDispatch={() => {
+          const mapsUrl = `https://maps.google.com/?q=${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
+          const msg = `Ambulance emergency requested from SOS Console. Location: ${mapsUrl}.`;
+          sendParentMessage('manual', 'Ambulance Emergency Requested', msg);
+          sendFamilyChatMessage('user', msg);
+        }}
+      />
     </div>
   );
 };
