@@ -9,6 +9,8 @@ import {
   Plus,
   Shield,
   ShieldCheck,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SafetyMap } from '../components/SafetyMap';
@@ -31,15 +33,46 @@ const DESTINATION_PRESETS = [
 export const SafeRouteScreen: React.FC = () => {
   const { location, safePlaces, unsafeZones, quotaExceeded, setScreen } = useApp();
   const [selectedDestIdx, setSelectedDestIdx] = useState(1);
+  const [preferNetworkRoutes, setPreferNetworkRoutes] = useState(true);
   const [selectedRouteId, setSelectedRouteId] = useState('safer');
 
   const destination = DESTINATION_PRESETS[selectedDestIdx];
-  const routes = useMemo(
-    () => computeSafeRoutes(location, destination, unsafeZones, safePlaces),
-    [location.lat, location.lng, destination.lat, destination.lng, unsafeZones, safePlaces],
-  );
+  const routes = useMemo(() => {
+    const computed = computeSafeRoutes(location, destination, unsafeZones, safePlaces);
+    if (!preferNetworkRoutes) return computed;
+    return [...computed].sort(
+      (a, b) =>
+        b.safetyScore + b.networkCoverageScore * 0.25 - (a.safetyScore + a.networkCoverageScore * 0.25),
+    );
+  }, [location.lat, location.lng, destination.lat, destination.lng, unsafeZones, safePlaces, preferNetworkRoutes]);
 
+  const safestRoute = routes[0];
   const activeRoute = routes.find((r) => r.id === selectedRouteId) || routes[0];
+
+  const networkBadge = (status: 'online' | 'available' | 'offline') => {
+    if (status === 'online') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E4F5EA] text-[#1E5C41] text-[11px] font-bold">
+          <Wifi className="w-3 h-3" />
+          Online Ahead
+        </span>
+      );
+    }
+    if (status === 'available') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E5F2FF] text-[#2F64BA] text-[11px] font-bold">
+          <Wifi className="w-3 h-3" />
+          Available Ahead
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFE3DC] text-[#9C3325] text-[11px] font-bold">
+        <WifiOff className="w-3 h-3" />
+        Offline Ahead
+      </span>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -61,10 +94,13 @@ export const SafeRouteScreen: React.FC = () => {
       </div>
 
       <div className="rounded-[30px] border-2 border-white bg-gradient-to-r from-[#ECFAF2] via-[#F2F7FF] to-[#F4ECFF] p-5 sm:p-6 shadow-[0_14px_32px_-16px_rgba(116,86,201,0.2)] grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-        <div className="md:col-span-7 space-y-1.5">
-          <p className="text-xs font-bold text-[#2D8A64]">Well-Lit Corridor Planner</p>
+        <div className="md:col-span-7 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-bold text-[#2D8A64]">Well-Lit &amp; Network-Connected Corridor Planner</p>
+            {safestRoute && networkBadge(safestRoute.networkStatusAhead)}
+          </div>
           <p className="text-xs sm:text-sm text-[#584A69] leading-relaxed">
-            Safety scores are algorithmic estimates based on available lighting, public activity, verified hubs, and submitted reports. No route is guaranteed to be safe.
+            <strong>Recommended Safest Way:</strong> Prefer routes where mobile network is <strong>Online / Available</strong> ahead ({safestRoute?.name} — {safestRoute?.safetyScore}/100 safety, {safestRoute?.networkCoverageScore}% signal). Safety scores are estimates, never a guarantee.
           </p>
         </div>
         <div className="md:col-span-5 h-24 sm:h-28 overflow-hidden rounded-2xl">
@@ -105,10 +141,19 @@ export const SafeRouteScreen: React.FC = () => {
                 ))}
               </select>
             </label>
+            <label className="flex items-center justify-between gap-2 pt-1 text-xs font-semibold text-[#493B59] cursor-pointer">
+              <span>Prefer routes with network available</span>
+              <input
+                type="checkbox"
+                checked={preferNetworkRoutes}
+                onChange={(e) => setPreferNetworkRoutes(e.target.checked)}
+                className="accent-[#2D8A64]"
+              />
+            </label>
           </div>
 
           <div className="space-y-3">
-            {routes.map((route) => {
+            {routes.map((route, idx) => {
               const selected = route.id === activeRoute?.id;
               return (
                 <button
@@ -122,9 +167,22 @@ export const SafeRouteScreen: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-semibold text-[#493B59]">{route.tag}</span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-display text-sm font-semibold text-[#493B59]">{route.tag}</span>
+                      {idx === 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#6F53C4] text-white text-[10px] font-bold">
+                          Safest Way
+                        </span>
+                      )}
+                    </div>
                     <span className="font-mono text-sm font-bold tabular-nums text-[#6F53C4]">
                       {route.safetyScore}/100 est.
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {networkBadge(route.networkStatusAhead)}
+                    <span className="text-[11px] font-mono font-bold text-[#6E5F7E]">
+                      Network {route.networkCoverageScore}%
                     </span>
                   </div>
                   <p className="text-xs text-[#6E5F7E] leading-relaxed">{route.summary}</p>
@@ -152,6 +210,68 @@ export const SafeRouteScreen: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Safe Route Comparison Table */}
+      <section className="pastel-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#493B59]">
+              Safe Route Comparison — Find Safest Way
+            </h2>
+            <p className="text-xs text-[#6E5F7E]">
+              Compare safety score, network status ahead (Online / Available / Offline), lighting, and ETA side by side.
+            </p>
+          </div>
+          <span className="text-xs font-bold text-[#2D8A64]">
+            Best Choice: {safestRoute?.name}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-[#EFE4EE] text-[#6E5F7E]">
+                <th className="py-2.5 pr-3 font-bold">Route</th>
+                <th className="py-2.5 px-3 font-bold">Safety Score</th>
+                <th className="py-2.5 px-3 font-bold">Status Ahead</th>
+                <th className="py-2.5 px-3 font-bold">Network</th>
+                <th className="py-2.5 px-3 font-bold">Lighting / Activity</th>
+                <th className="py-2.5 pl-3 font-bold">Time / Distance</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F3E8F1]">
+              {routes.map((r, idx) => {
+                const isSelected = r.id === activeRoute?.id;
+                return (
+                  <tr
+                    key={r.id}
+                    onClick={() => setSelectedRouteId(r.id)}
+                    className={`cursor-pointer transition-colors ${
+                      isSelected ? 'bg-[#F5EFFF]' : 'hover:bg-[#FAF7FC]'
+                    }`}
+                  >
+                    <td className="py-3 pr-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-[#493B59]">{r.name}</span>
+                        {idx === 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#E4F5EA] text-[#1E5C41] text-[10px] font-bold">
+                            Safest Way
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 font-mono font-bold text-[#6F53C4]">{r.safetyScore}/100</td>
+                    <td className="py-3 px-3">{networkBadge(r.networkStatusAhead)}</td>
+                    <td className="py-3 px-3 font-mono font-semibold text-[#493B59]">{r.networkCoverageScore}%</td>
+                    <td className="py-3 px-3 text-[#6E5F7E]">{r.lightingScore}% / {r.activityScore}%</td>
+                    <td className="py-3 pl-3 text-[#6E5F7E]">{r.estimatedMinutes} min · {formatDistance(r.distanceMeters)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 };

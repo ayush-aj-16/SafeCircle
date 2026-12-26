@@ -27,6 +27,8 @@ export interface SafePlaceNode {
   verificationStatus: 'pending' | 'verified' | 'rejected';
 }
 
+export type RouteNetworkStatusAhead = 'online' | 'available' | 'offline';
+
 export interface ScoredRoute {
   id: string;
   name: string;
@@ -37,6 +39,8 @@ export interface ScoredRoute {
   safetyScore: number; // Estimate 0-100
   lightingScore: number;
   activityScore: number;
+  networkCoverageScore: number; // Estimate 0-100
+  networkStatusAhead: RouteNetworkStatusAhead;
   assistancePointsCount: number;
   unsafeZonesAvoided: number;
   tag: 'Safer Estimate' | 'Balanced' | 'Fastest';
@@ -227,6 +231,21 @@ export function computeSafeRoutes(
     const segs = Math.max(1, path.length - 1);
     const lightingScore = Math.round(lightSum / segs);
     const activityScore = Math.round(actSum / segs);
+    const networkCoverageScore = Math.max(
+      25,
+      Math.min(
+        98,
+        Math.round(
+          id === 'safer'
+            ? 84 + assistCount * 4 - hazardsHit * 6
+            : id === 'balanced'
+              ? 68 + assistCount * 3 - hazardsHit * 8
+              : 44 + assistCount * 2 - hazardsHit * 12,
+        ),
+      ),
+    );
+    const networkStatusAhead: RouteNetworkStatusAhead =
+      networkCoverageScore >= 80 ? 'online' : networkCoverageScore >= 55 ? 'available' : 'offline';
     const safetyScore = Math.max(
       32,
       Math.min(95, Math.round(lightingScore * 0.4 + activityScore * 0.35 + 25 - totalRisk * 0.45 + assistCount * 2)),
@@ -242,6 +261,8 @@ export function computeSafeRoutes(
       safetyScore,
       lightingScore,
       activityScore,
+      networkCoverageScore,
+      networkStatusAhead,
       assistancePointsCount: assistCount,
       unsafeZonesAvoided: Math.max(0, unsafeZones.length - hazardsHit),
       tag,
