@@ -20,10 +20,13 @@ import {
   ShieldCheck,
   User,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import type { TranslationKey } from './lib/i18n';
 import { FakeCallModal } from './components/FakeCallModal';
 import { ShakeSosModal } from './components/ShakeSosModal';
 import { PastelBackdrop, PastelShieldBrand } from './components/PastelDecor';
@@ -116,6 +119,11 @@ const AppShell: React.FC = () => {
     setScreen,
     theme,
     toggleTheme,
+    language,
+    toggleLanguage,
+    t,
+    voiceAssistEnabled,
+    toggleVoiceAssist,
     signOutUser,
     quotaExceeded,
     toast,
@@ -290,7 +298,7 @@ const AppShell: React.FC = () => {
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{t(`nav_${item.id}` as TranslationKey) || item.label}</span>
                     </button>
                   );
                 })}
@@ -315,18 +323,27 @@ const AppShell: React.FC = () => {
                 </span>
               </button>
               <span className="hidden lg:inline text-xs font-semibold text-[#6E5F7E] whitespace-nowrap">
-                {isOnline ? 'Connected · Protection ready' : 'Offline mode · Local queue active'}
+                {isOnline ? t('connectedReady') : t('offlineQueueActive')}
               </span>
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
+                onClick={toggleLanguage}
+                aria-label={language === 'en' ? 'Switch language to Hindi' : 'Switch language to English'}
+                title="Switch English / Hindi"
+                className="inline-flex items-center gap-1 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#F3ECFF] shadow-sm transition-colors cursor-pointer shrink-0"
+              >
+                {language === 'en' ? 'EN / हिं' : 'हिं / EN'}
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate('login')}
                 className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#F3ECFF] to-[#FDE8F2] border border-white text-xs font-bold text-[#523996] hover:brightness-97 shadow-[0_6px_16px_-10px_rgba(116,86,201,0.35)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Users className="w-4 h-4 text-[#7456C9]" />
-                Switch Role
+                {t('switchRole')}
               </button>
               <button
                 type="button"
@@ -334,7 +351,22 @@ const AppShell: React.FC = () => {
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5 text-[#7456C9]" />
-                Log Out
+                {t('logOut')}
+              </button>
+              <button
+                type="button"
+                onClick={toggleVoiceAssist}
+                aria-pressed={voiceAssistEnabled}
+                aria-label={voiceAssistEnabled ? 'Turn off Voice Touch Assist' : 'Turn on Voice Touch Assist for low vision'}
+                title="Voice Touch Assist (speaks button names on touch — turn on each session)"
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-bold shadow-sm transition-colors cursor-pointer shrink-0 ${
+                  voiceAssistEnabled
+                    ? 'bg-[#6F53C4] border-[#6F53C4] text-white'
+                    : 'bg-white/90 border-[#ECDFF0] text-[#493B59] hover:bg-[#F3ECFF]'
+                }`}
+              >
+                {voiceAssistEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#7456C9]" />}
+                <span className="hidden md:inline">{voiceAssistEnabled ? t('voiceOn') : t('voiceAssist')}</span>
               </button>
               <button
                 type="button"
@@ -351,7 +383,7 @@ const AppShell: React.FC = () => {
                 onClick={() => navigate('sos')}
                 className="px-4 py-2 rounded-full pastel-btn-sos text-xs font-display font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
-                SOS
+                {t('sos')}
               </button>
             </div>
           </header>

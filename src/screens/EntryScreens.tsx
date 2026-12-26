@@ -16,6 +16,8 @@ import {
   Shield,
   ShieldCheck,
   Users,
+  Volume2,
+  VolumeX,
   WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -58,7 +60,7 @@ export const SplashScreen: React.FC = () => {
 };
 
 export const OnboardingScreen: React.FC = () => {
-  const { setScreen, enterDemoMode } = useApp();
+  const { setScreen, enterDemoMode, voiceAssistEnabled, toggleVoiceAssist, language, toggleLanguage, t } = useApp();
   const pillars = [
     {
       icon: MapPin,
@@ -91,6 +93,28 @@ export const OnboardingScreen: React.FC = () => {
         </div>
 
         <nav className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label={language === 'en' ? 'Switch language to Hindi' : 'Switch language to English'}
+            className="px-3.5 py-2.5 rounded-full bg-white/90 border border-white hover:border-[#D8C5FF] text-xs font-bold text-[#493B59] shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {language === 'en' ? 'EN / हिं' : 'हिं / EN'}
+          </button>
+          <button
+            type="button"
+            onClick={toggleVoiceAssist}
+            aria-pressed={voiceAssistEnabled}
+            aria-label={voiceAssistEnabled ? 'Turn off Voice Touch Assist' : 'Turn on Voice Touch Assist for low vision'}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full border text-xs font-bold shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              voiceAssistEnabled
+                ? 'bg-[#6F53C4] border-[#6F53C4] text-white'
+                : 'bg-white/90 border-white text-[#493B59] hover:border-[#D8C5FF]'
+            }`}
+          >
+            {voiceAssistEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-[#7456C9]" />}
+            {voiceAssistEnabled ? 'Voice Assist On' : 'Voice Assist'}
+          </button>
           <button
             type="button"
             onClick={() => setScreen('register')}
@@ -130,16 +154,16 @@ export const OnboardingScreen: React.FC = () => {
             </p>
 
             <h1 className="font-display text-4xl lg:text-5xl font-bold leading-[1.12] text-[#493B59] max-w-xl">
-              Navigate daily commutes with calm, dependable protection
+              {t('heroTitle')}
             </h1>
 
             <p className="text-base text-[#6E5F7E] leading-relaxed max-w-xl">
-              SafeCircle combines well-lit route estimates, live journey check-ins, verified assistance hubs, shake-to-SOS dispatch, and on-device acoustic monitoring in one clear, dignified platform for women.
+              {t('heroSubtitle')}
             </p>
 
             {/* Elevated soft pastel sign-in card */}
             <div className="rounded-[30px] bg-gradient-to-br from-white/95 via-[#FFF9FC]/92 to-[#F3ECFF]/85 backdrop-blur-lg border-2 border-white shadow-[0_22px_48px_-18px_rgba(131,102,206,0.26)] p-5 space-y-3.5 max-w-xl">
-              <p className="text-xs font-bold text-[#6E5F7E]">Choose how to sign in</p>
+              <p className="text-xs font-bold text-[#6E5F7E]">{t('chooseSignIn')}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -147,14 +171,14 @@ export const OnboardingScreen: React.FC = () => {
                   className="inline-flex items-center justify-center gap-2 rounded-2xl pastel-btn-primary px-6 py-4 text-base font-display font-bold cursor-pointer min-h-[54px]"
                 >
                   <Shield className="w-5 h-5" />
-                  Sign In Now
+                  {t('signInNow')}
                 </button>
                 <button
                   type="button"
                   onClick={enterDemoMode}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FFF0F7] via-[#F4ECFF] to-[#E9F3FF] hover:brightness-97 border border-white px-6 py-4 text-base font-bold text-[#523996] shadow-[0_8px_20px_-10px_rgba(116,86,201,0.3)] transition-all cursor-pointer min-h-[54px]"
                 >
-                  Explore Demo
+                  {t('exploreDemo')}
                   <ArrowRight className="w-5 h-5" />
                 </button>
               </div>

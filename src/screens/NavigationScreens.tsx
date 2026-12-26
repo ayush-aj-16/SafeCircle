@@ -31,7 +31,7 @@ const DESTINATION_PRESETS = [
 ];
 
 export const SafeRouteScreen: React.FC = () => {
-  const { location, safePlaces, unsafeZones, quotaExceeded, setScreen } = useApp();
+  const { location, safePlaces, unsafeZones, quotaExceeded, setScreen, t } = useApp();
   const [selectedDestIdx, setSelectedDestIdx] = useState(1);
   const [preferNetworkRoutes, setPreferNetworkRoutes] = useState(true);
   const [selectedRouteId, setSelectedRouteId] = useState('safer');
@@ -78,7 +78,7 @@ export const SafeRouteScreen: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold text-[#493B59]">SafeRoute Navigation</h1>
+          <h1 className="font-display text-3xl font-bold text-[#493B59]">{t('safeRouteTitle')}</h1>
           <p className="text-sm text-[#6E5F7E] mt-1">
             Compares candidate corridors using Haversine distances and Dijkstra weighted risk scoring.
           </p>
@@ -216,7 +216,7 @@ export const SafeRouteScreen: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-semibold text-[#493B59]">
-              Safe Route Comparison — Find Safest Way
+              {t('safeRouteCompareTitle')}
             </h2>
             <p className="text-xs text-[#6E5F7E]">
               Compare safety score, network status ahead (Online / Available / Offline), lighting, and ETA side by side.

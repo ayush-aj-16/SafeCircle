@@ -1,17 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertOctagon,
   Battery,
   BatteryCharging,
   Bell,
+  Camera,
   CheckCheck,
   CheckCircle2,
   Clock,
   Compass,
+  Download,
   ExternalLink,
+  Flashlight,
   Hospital,
   MapPin,
   Mic,
+  MicOff,
   Navigation,
   PhoneCall,
   RefreshCw,
@@ -21,6 +25,7 @@ import {
   ShieldCheck,
   Users,
   Vibrate,
+  Video,
   Volume2,
   VolumeX,
   Wifi,
@@ -32,6 +37,12 @@ import { MEDIA_ASSETS } from '../data/demoData';
 import { buildSmsFallbackHref } from '../lib/offlineQueue';
 import { haversineMeters } from '../lib/safetyMath';
 import { audioEngine } from '../lib/audioEngine';
+import {
+  measureVideoBrightness,
+  setStreamTorch,
+  startCameraStream,
+  stopMediaStream,
+} from '../lib/sosMediaEngine';
 import { PastelIconOrb } from '../components/PastelDecor';
 import { ShakeSosCard } from '../components/ShakeSosCard';
 import type { PhoneResponseMode } from '../types/app';
@@ -61,6 +72,7 @@ export const DashboardScreen: React.FC = () => {
     demoMode,
     firebaseUser,
     parentMessages,
+    t,
   } = useApp();
 
   const nearestHospital = safePlaces
@@ -144,10 +156,10 @@ export const DashboardScreen: React.FC = () => {
               {demoMode ? 'Demo Mode Active' : 'Cloud Synced'} · Safety Overview
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#493B59] leading-tight">
-              Welcome, {welcomeName}
+              {t('welcomeUserPrefix')} {welcomeName}
             </h1>
             <p className="text-sm text-[#6E5F7E] max-w-md leading-relaxed">
-              Your calm, dependable companion for evening commutes, live check-ins, and immediate support whenever needed.
+              {t('dashboardSubtitle')}
             </p>
           </div>
 
@@ -362,7 +374,7 @@ export const DashboardScreen: React.FC = () => {
               <PastelIconOrb tone="peach" size="sm">
                 <Hospital className="w-4 h-4" />
               </PastelIconOrb>
-              Nearby Hospital &amp; Police Station
+              {t('nearbyHospitalsPolice')}
             </h2>
             <button
               type="button"
@@ -444,7 +456,7 @@ export const DashboardScreen: React.FC = () => {
               <PastelIconOrb tone="mint" size="sm">
                 <CheckCheck className="w-4 h-4" />
               </PastelIconOrb>
-              Parent Alert Messages &amp; Read Status
+              {t('parentAlertStatus')}
             </h2>
             <button
               type="button"
@@ -570,8 +582,167 @@ export const SosScreen: React.FC = () => {
     location,
     isOnline,
     setScreen,
+    addEvidenceRecord,
+    showToast,
+    t,
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);
+
+  // Live SOS front + rear camera, mic, auto-flash, and timestamped recording
+  const rearVideoRef = useRef<HTMLVideoElement | null>(null);
+  const frontVideoRef = useRef<HTMLVideoElement | null>(null);
+  const rearStreamRef = useRef<MediaStream | null>(null);
+  const frontStreamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const captureStartRef = useRef<number>(0);
+
+  const [rearActive, setRearActive] = useState(false);
+  const [frontActive, setFrontActive] = useState(false);
+  const [micActive, setMicActive] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [darkDetected, setDarkDetected] = useState(false);
+  const [avgBrightness, setAvgBrightness] = useState(128);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [liveTimestamp, setLiveTimestamp] = useState(() => new Date().toLocaleString());
+
+  const stopAllSosCapture = (saveToLocker = false) => {
+    const durationSeconds = captureStartRef.current
+      ? Math.max(1, Math.round((Date.now() - captureStartRef.current) / 1000))
+      : 0;
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // ignore recorder stop error
+      }
+    }
+    recorderRef.current = null;
+    setStreamTorch(rearStreamRef.current, false).catch(() => undefined);
+    stopMediaStream(rearStreamRef.current);
+    stopMediaStream(frontStreamRef.current);
+    rearStreamRef.current = null;
+    frontStreamRef.current = null;
+    setRearActive(false);
+    setFrontActive(false);
+    setMicActive(false);
+    setRecording(false);
+    setTorchOn(false);
+
+    if (saveToLocker && durationSeconds > 0) {
+      addEvidenceRecord({
+        label: `SOS Auto-Capture (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+        mediaType: 'video',
+        durationSeconds,
+        storageLocation: 'device_local_only',
+        lat: location.lat,
+        lng: location.lng,
+        sharedWithContacts: true,
+      }).catch(() => undefined);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeAlert) {
+      stopAllSosCapture(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCaptureError(null);
+    setRecordedUrl(null);
+    captureStartRef.current = Date.now();
+
+    (async () => {
+      const rear = await startCameraStream('environment', true);
+      if (cancelled) {
+        stopMediaStream(rear);
+        return;
+      }
+      if (rear) {
+        rearStreamRef.current = rear;
+        setRearActive(rear.getVideoTracks().length > 0);
+        setMicActive(rear.getAudioTracks().length > 0);
+        if (rearVideoRef.current) {
+          rearVideoRef.current.srcObject = rear;
+          rearVideoRef.current.play().catch(() => undefined);
+        }
+        const caps = (rear.getVideoTracks()[0]?.getCapabilities?.() || {}) as { torch?: boolean };
+        setTorchSupported(Boolean(caps.torch));
+
+        if (typeof MediaRecorder !== 'undefined') {
+          try {
+            chunksRef.current = [];
+            const rec = new MediaRecorder(rear);
+            rec.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+            };
+            rec.onstop = () => {
+              if (chunksRef.current.length > 0) {
+                const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'video/webm' });
+                setRecordedUrl(URL.createObjectURL(blob));
+              }
+            };
+            rec.start(1000);
+            recorderRef.current = rec;
+            setRecording(true);
+          } catch {
+            // MediaRecorder unavailable for this stream
+          }
+        }
+      }
+
+      const front = await startCameraStream('user', !rear || rear.getAudioTracks().length === 0);
+      if (cancelled) {
+        stopMediaStream(front);
+        return;
+      }
+      if (front) {
+        frontStreamRef.current = front;
+        setFrontActive(front.getVideoTracks().length > 0);
+        if (front.getAudioTracks().length > 0) setMicActive(true);
+        if (frontVideoRef.current) {
+          frontVideoRef.current.srcObject = front;
+          frontVideoRef.current.play().catch(() => undefined);
+        }
+      }
+
+      if (!rear && !front) {
+        setCaptureError('Camera/microphone permission was not granted in this browser. Location & timestamp logging remain active.');
+      }
+    })();
+
+    const tick = window.setInterval(async () => {
+      setLiveTimestamp(new Date().toLocaleString());
+      const luma = measureVideoBrightness(rearVideoRef.current || frontVideoRef.current);
+      setAvgBrightness(luma);
+      const isDark = luma < 65;
+      setDarkDetected(isDark);
+      if (isDark && rearStreamRef.current && !torchOn) {
+        const res = await setStreamTorch(rearStreamRef.current, true);
+        if (res.active) setTorchOn(true);
+      }
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(tick);
+      stopAllSosCapture(false);
+    };
+  }, [activeAlert?.id]);
+
+  const toggleManualTorch = async () => {
+    const next = !torchOn;
+    const res = await setStreamTorch(rearStreamRef.current, next);
+    setTorchSupported(res.supported);
+    setTorchOn(res.active);
+    if (!res.supported) {
+      showToast('Hardware camera flash is not supported on this device/browser.', 'info');
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -607,7 +778,7 @@ export const SosScreen: React.FC = () => {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-bold text-[#493B59]">Emergency SOS Console</h1>
+          <h1 className="font-display text-3xl font-bold text-[#493B59]">{t('emergencySosConsole')}</h1>
           <p className="text-sm text-[#6E5F7E] mt-1">
             Immediate alert workflow with clear cancellation, SMS fallback preparation, and honest delivery tracking.
           </p>
@@ -617,7 +788,7 @@ export const SosScreen: React.FC = () => {
           onClick={() => setScreen('dashboard')}
           className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#F7F1FA] cursor-pointer"
         >
-          Back to Dashboard
+          {t('backToDashboard')}
         </button>
       </div>
 
@@ -673,10 +844,100 @@ export const SosScreen: React.FC = () => {
             </div>
           </div>
 
+          {/* Live Front & Rear Camera, Mic, Auto-Flash & Timestamped Telemetry */}
+          <div className="rounded-3xl bg-white/95 border border-[#EFE4EE] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-display text-sm font-semibold text-[#493B59] flex items-center gap-2">
+                  <Video className="w-4 h-4 text-[#C83752]" />
+                  Live SOS Camera, Mic &amp; Auto-Flash Capture
+                </p>
+                <p className="text-[11px] font-mono text-[#6E5F7E] mt-0.5">
+                  Timestamp: {liveTimestamp} · GPS: {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full ${micActive ? 'bg-[#E4F5EA] text-[#1E5C41]' : 'bg-[#FFF1D9] text-[#9E6716]'}`}>
+                  {micActive ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+                  {micActive ? 'Mic Active' : 'Mic Off'}
+                </span>
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full ${darkDetected ? 'bg-[#493B59] text-white' : 'bg-[#F3EEFF] text-[#5B41A8]'}`}>
+                  <Flashlight className="w-3 h-3" />
+                  {torchOn ? 'Flash ON (Dark)' : darkDetected ? `Dark Area (${avgBrightness})` : `Light OK (${avgBrightness})`}
+                </span>
+                {recording && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFE3DC] text-[#C83752]">
+                    ● Recording
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {captureError && (
+              <p className="text-xs font-semibold text-[#9E6716] bg-[#FFF1D9] border border-[#F3D5A3] rounded-2xl px-3.5 py-2.5">
+                {captureError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-2xl overflow-hidden border border-[#EFE4EE] bg-[#1E1924] relative aspect-video flex items-center justify-center">
+                <video ref={rearVideoRef} muted playsInline className="w-full h-full object-cover" />
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-bold inline-flex items-center gap-1">
+                  <Camera className="w-3 h-3" />
+                  Rear Camera {rearActive ? '· Live' : '· Unavailable'}
+                </span>
+                <span className="absolute bottom-2 left-2 right-2 px-2 py-0.5 rounded bg-black/60 text-white font-mono text-[10px] truncate">
+                  {liveTimestamp} · {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+                </span>
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-[#EFE4EE] bg-[#1E1924] relative aspect-video flex items-center justify-center">
+                <video ref={frontVideoRef} muted playsInline className="w-full h-full object-cover" />
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-bold inline-flex items-center gap-1">
+                  <Camera className="w-3 h-3" />
+                  Front Camera {frontActive ? '· Live' : '· Unavailable'}
+                </span>
+                <span className="absolute bottom-2 left-2 right-2 px-2 py-0.5 rounded bg-black/60 text-white font-mono text-[10px] truncate">
+                  {liveTimestamp} · {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={toggleManualTorch}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F3EEFF] border border-[#DFD2FA] font-bold text-[#5B41A8] cursor-pointer"
+              >
+                <Flashlight className="w-3.5 h-3.5" />
+                {torchOn ? 'Turn Flash Off' : torchSupported ? 'Turn Flash On' : 'Check Flash / Torch'}
+              </button>
+              <button
+                type="button"
+                onClick={() => stopAllSosCapture(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#EFE4EE] font-bold text-[#493B59] cursor-pointer"
+              >
+                Save Capture to Evidence Locker
+              </button>
+              {recordedUrl && (
+                <a
+                  href={recordedUrl}
+                  download={`safecircle-sos-${Date.now()}.webm`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#E4F5EA] text-[#1E5C41] font-bold"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Recording
+                </a>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               type="button"
-              onClick={resolveEmergency}
+              onClick={() => {
+                stopAllSosCapture(true);
+                resolveEmergency();
+              }}
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#4CC292] to-[#2D8A64] px-6 py-3.5 text-sm font-display font-semibold text-white shadow-[0_10px_22px_-8px_rgba(45,138,100,0.5)] cursor-pointer hover:brightness-105"
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -684,7 +945,10 @@ export const SosScreen: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={cancelEmergencyAsFalsePositive}
+              onClick={() => {
+                stopAllSosCapture(false);
+                cancelEmergencyAsFalsePositive();
+              }}
               className="inline-flex items-center gap-2 rounded-full border border-[#E9DCE8] bg-white px-6 py-3.5 text-sm font-bold text-[#493B59] cursor-pointer hover:bg-[#FCE8F0]"
             >
               <XCircle className="w-4 h-4 text-[#E64560]" />

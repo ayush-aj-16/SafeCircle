@@ -44,6 +44,7 @@ import {
   SAMPLE_VOLUNTEERS,
 } from '../data/demoData';
 import { audioEngine } from '../lib/audioEngine';
+import { AppLanguage, TRANSLATIONS, TranslationKey } from '../lib/i18n';
 import {
   QueuedEmergencyEvent,
   enqueueOfflineEmergency,
@@ -112,6 +113,12 @@ interface AppContextValue {
   setScreen: (s: ScreenId) => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
+  toggleLanguage: () => void;
+  t: (key: TranslationKey) => string;
+  voiceAssistEnabled: boolean;
+  toggleVoiceAssist: () => void;
   authReady: boolean;
   firebaseUser: User | null;
   demoMode: boolean;
@@ -291,6 +298,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'splash';
   });
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [language, setLanguageState] = useState<AppLanguage>(() => {
+    try {
+      const saved = localStorage.getItem('safecircle_language_v1');
+      if (saved === 'hi' || saved === 'en') return saved;
+    } catch {
+      // ignore storage error
+    }
+    return 'en';
+  });
+  const [voiceAssistEnabled, setVoiceAssistEnabled] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [demoMode, setDemoMode] = useState(true);
@@ -951,6 +968,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
+
+  const setLanguage = useCallback((lang: AppLanguage) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem('safecircle_language_v1', lang);
+    } catch {
+      // ignore storage error
+    }
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    setLanguageState((prev) => {
+      const next: AppLanguage = prev === 'en' ? 'hi' : 'en';
+      try {
+        localStorage.setItem('safecircle_language_v1', next);
+      } catch {
+        // ignore storage error
+      }
+      return next;
+    });
+  }, []);
+
+  const t = useCallback(
+    (key: TranslationKey): string => TRANSLATIONS[language][key] || TRANSLATIONS.en[key],
+    [language],
+  );
+
+  const speakLabel = useCallback(
+    (text: string) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const cleaned = text.replace(/\s+/g, ' ').trim();
+      if (!cleaned) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(cleaned);
+      utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      window.speechSynthesis.speak(utterance);
+    },
+    [language],
+  );
+
+  const toggleVoiceAssist = useCallback(() => {
+    setVoiceAssistEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        speakLabel('Voice Touch Assist enabled. Touch any button to hear its feature name.');
+        showToast('Voice Touch Assist enabled for this session.', 'success');
+      } else {
+        speakLabel('Voice Touch Assist turned off.');
+        showToast('Voice Touch Assist turned off.', 'info');
+      }
+      return next;
+    });
+  }, [speakLabel, showToast]);
+
+  // Global Voice Touch Assist listener (must be turned on every session)
+  const lastSpokenRef = useRef<{ el: EventTarget | null; ts: number }>({ el: null, ts: 0 });
+  useEffect(() => {
+    if (!voiceAssistEnabled) return;
+    const onInteract = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      const interactive = target?.closest?.('button, a, [role="button"], select, input[type="checkbox"]') as HTMLElement | null;
+      if (!interactive) return;
+      const now = Date.now();
+      if (lastSpokenRef.current.el === interactive && now - lastSpokenRef.current.ts < 300) {
+        return;
+      }
+      lastSpokenRef.current = { el: interactive, ts: now };
+      const label =
+        interactive.getAttribute('aria-label') ||
+        interactive.getAttribute('title') ||
+        interactive.innerText ||
+        interactive.textContent ||
+        '';
+      if (label.trim()) {
+        speakLabel(label.slice(0, 120));
+      }
+    };
+    document.addEventListener('pointerdown', onInteract, true);
+    document.addEventListener('focusin', onInteract, true);
+    return () => {
+      document.removeEventListener('pointerdown', onInteract, true);
+      document.removeEventListener('focusin', onInteract, true);
+    };
+  }, [voiceAssistEnabled, speakLabel]);
 
   const enterDemoMode = useCallback(() => {
     setDemoMode(true);
@@ -2211,6 +2314,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setScreen,
     theme,
     toggleTheme,
+    language,
+    setLanguage,
+    toggleLanguage,
+    t,
+    voiceAssistEnabled,
+    toggleVoiceAssist,
     authReady,
     firebaseUser,
     demoMode,
