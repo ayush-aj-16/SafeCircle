@@ -907,6 +907,10 @@ export const SosScreen: React.FC = () => {
     voiceSosEnabled,
     voiceSosLastHeard,
     toggleVoiceSos,
+    offlineQueue,
+    queueOfflineSosNow,
+    retryOfflineQueue,
+    removeFromOfflineQueue,
     t,
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);
@@ -1322,6 +1326,14 @@ export const SosScreen: React.FC = () => {
                 <Hospital className="w-4 h-4" />
                 Ask for Ambulance (108)
               </button>
+              <button
+                type="button"
+                onClick={() => queueOfflineSosNow()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFF8EB] border border-[#F3D5A3] text-[#6B4B16] text-xs font-display font-bold cursor-pointer hover:brightness-97"
+              >
+                <WifiOff className="w-4 h-4" />
+                Queue Offline SOS ({offlineQueue.length})
+              </button>
               {voiceSosEnabled && voiceSosLastHeard && (
                 <p className="text-[11px] font-mono text-[#6E5F7E]">
                   Heard: &ldquo;{voiceSosLastHeard}&rdquo;
@@ -1386,6 +1398,83 @@ export const SosScreen: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Offline SOS Queue */}
+      <section className="pastel-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#493B59] flex items-center gap-2">
+              <WifiOff className="w-4 h-4 text-[#C2781A]" />
+              Offline SOS Queue ({offlineQueue.length})
+            </h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              SOS alerts queued when offline or on weak signal. Automatically syncs when internet reconnects.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => queueOfflineSosNow()}
+              className="px-4 py-2 rounded-full bg-[#FFF8EB] border border-[#F3D5A3] text-xs font-bold text-[#6B4B16] cursor-pointer"
+            >
+              + Queue Offline SOS
+            </button>
+            <button
+              type="button"
+              onClick={retryOfflineQueue}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Sync Queue Now
+            </button>
+          </div>
+        </div>
+
+        {offlineQueue.length === 0 ? (
+          <p className="text-xs text-[#6E5F7E]">
+            No offline SOS alerts waiting in the queue.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {offlineQueue.map((item) => (
+              <div
+                key={item.localId}
+                className="rounded-2xl border border-[#F3D5A3] bg-[#FFFDF8] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-bold text-[#493B59]">
+                    Queued SOS ({item.alert.triggerType.replace(/_/g, ' ')})
+                  </p>
+                  <p className="text-[#6E5F7E] font-mono">
+                    {new Date(item.queuedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ·{' '}
+                    {item.alert.lat.toFixed(4)}, {item.alert.lng.toFixed(4)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={buildSmsFallbackHref(
+                      contacts.map((c) => c.phone),
+                      item.alert.lat,
+                      item.alert.lng,
+                      item.alert.triggerType,
+                    )}
+                    className="px-3 py-1.5 rounded-full bg-[#F5EFFF] text-[#5B41A8] font-bold"
+                  >
+                    SMS Draft
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => removeFromOfflineQueue(item.localId)}
+                    className="px-3 py-1.5 rounded-full bg-[#FFE3DC] text-[#9C3325] font-bold cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <ShakeSosCard />
       <AmbulanceEmergencyModal
