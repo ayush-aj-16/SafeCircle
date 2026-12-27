@@ -8,6 +8,7 @@ export interface EmergencyQrPayload {
   parentName: string;
   parentPhone: string;
   blood: string;
+  weight?: string;
   medical: string;
 }
 
@@ -20,6 +21,7 @@ export function buildEmergencyQrUrl(payload: EmergencyQrPayload): string {
     parentName: payload.parentName,
     parentPhone: payload.parentPhone,
     blood: payload.blood,
+    ...(payload.weight ? { weight: payload.weight } : {}),
     medical: payload.medical,
   });
   return `${origin}/?${params.toString()}`;
@@ -35,6 +37,7 @@ export function parseEmergencyQrFromUrl(): EmergencyQrPayload | null {
     parentName: params.get('parentName') || 'Parent / Guardian',
     parentPhone: params.get('parentPhone') || '112',
     blood: params.get('blood') || 'Not specified',
+    weight: params.get('weight') || 'Not specified',
     medical: params.get('medical') || 'None listed',
   };
 }
@@ -97,7 +100,7 @@ export const EmergencyQrModal: React.FC<{
           <p><span className="font-bold">Name:</span> {payload.name}</p>
           <p><span className="font-bold">Address:</span> {payload.address}</p>
           <p><span className="font-bold">Parent / Guardian:</span> {payload.parentName} ({payload.parentPhone})</p>
-          <p><span className="font-bold">Blood Group:</span> {payload.blood}</p>
+          <p><span className="font-bold">Blood Group:</span> {payload.blood}{payload.weight ? ` · Weight: ${payload.weight}` : ''}</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -178,8 +181,10 @@ export const EmergencyQrScanView: React.FC<{
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4">
-              <p className="text-xs font-bold text-[#6E5F7E]">Blood Group</p>
-              <p className="text-lg font-bold text-[#C83752] mt-0.5">{payload.blood}</p>
+              <p className="text-xs font-bold text-[#6E5F7E]">Blood Group &amp; Weight</p>
+              <p className="text-lg font-bold text-[#C83752] mt-0.5">
+                {payload.blood}{payload.weight ? ` · ${payload.weight}` : ''}
+              </p>
             </div>
             <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4">
               <p className="text-xs font-bold text-[#6E5F7E]">Medical Notes</p>

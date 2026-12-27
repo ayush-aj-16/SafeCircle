@@ -42,6 +42,7 @@ export interface UserProfileData {
   accountStatus: 'active' | 'suspended';
   safeWord: string;
   bloodGroup: string;
+  weightKg?: string;
   medicalNotes: string;
   sosPhoneResponse: PhoneResponseMode;
   voiceGuardEnabled: boolean;

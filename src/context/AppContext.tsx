@@ -352,6 +352,7 @@ const DEFAULT_PROFILE: UserProfileData = {
   accountStatus: 'active',
   safeWord: 'Sunflower',
   bloodGroup: 'O+',
+  weightKg: '54 kg',
   medicalNotes: 'No known allergies.',
   sosPhoneResponse: 'both',
   voiceGuardEnabled: false,
@@ -417,11 +418,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [profile, setProfile] = useState<UserProfileData>(() => {
     try {
       const savedAddr = localStorage.getItem('safecircle_home_address_v1');
-      if (savedAddr) return { ...DEFAULT_PROFILE, homeAddress: savedAddr };
+      const savedWeight = localStorage.getItem('safecircle_weight_kg_v1');
+      return {
+        ...DEFAULT_PROFILE,
+        ...(savedAddr ? { homeAddress: savedAddr } : {}),
+        ...(savedWeight ? { weightKg: savedWeight } : {}),
+      };
     } catch {
-      // ignore
+      return DEFAULT_PROFILE;
     }
-    return DEFAULT_PROFILE;
   });
   const [isOnlineReal, setIsOnlineReal] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [simulateOffline, setSimulateOffline] = useState(false);
@@ -1751,8 +1756,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // ignore
         }
       }
+      if (patch.weightKg !== undefined) {
+        try {
+          localStorage.setItem('safecircle_weight_kg_v1', patch.weightKg);
+        } catch {
+          // ignore
+        }
+      }
       if (firebaseUser && isOnline) {
-        const { homeAddress: _localOnlyAddr, ...firestorePatch } = patch;
+        const { homeAddress: _localOnlyAddr, weightKg: _localOnlyWeight, ...firestorePatch } = patch;
         if (Object.keys(firestorePatch).length > 0) {
           try {
             await updateDoc(doc(db, 'users', firebaseUser.uid), {

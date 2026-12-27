@@ -578,6 +578,7 @@ export const UserProfileScreen: React.FC = () => {
   const [homeAddress, setHomeAddress] = useState(profile.homeAddress || '');
   const [safeWord, setSafeWord] = useState(profile.safeWord);
   const [bloodGroup, setBloodGroup] = useState(profile.bloodGroup);
+  const [weightKg, setWeightKg] = useState(profile.weightKg || '');
   const [medicalNotes, setMedicalNotes] = useState(profile.medicalNotes);
   const [escalationMinutes, setEscalationMinutes] = useState(profile.escalationMinutes);
   const [customAvatar, setCustomAvatar] = useState<string>(() => {
@@ -617,6 +618,7 @@ export const UserProfileScreen: React.FC = () => {
     parentName: primaryContact ? `${primaryContact.name} (${primaryContact.relationship})` : 'Parent / Guardian',
     parentPhone: primaryContact?.phone || phone || '112',
     blood: bloodGroup || 'Not specified',
+    weight: weightKg || profile.weightKg || 'Not specified',
     medical: medicalNotes || 'None listed',
   };
 
@@ -705,6 +707,7 @@ export const UserProfileScreen: React.FC = () => {
             homeAddress,
             safeWord,
             bloodGroup,
+            weightKg,
             medicalNotes,
             escalationMinutes,
           });
@@ -730,6 +733,15 @@ export const UserProfileScreen: React.FC = () => {
           <label className="block text-xs font-bold text-[#6E5F7E]">
             Blood Group
             <input value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm" />
+          </label>
+          <label className="block text-xs font-bold text-[#6E5F7E]">
+            Weight (for Emergency / Ambulance)
+            <input
+              value={weightKg}
+              onChange={(e) => setWeightKg(e.target.value)}
+              placeholder="e.g., 54 kg"
+              className="mt-1.5 w-full pastel-input px-3.5 py-2.5 text-sm"
+            />
           </label>
         </div>
         <label className="block text-xs font-bold text-[#6E5F7E]">
