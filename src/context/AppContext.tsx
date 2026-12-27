@@ -135,6 +135,8 @@ interface AppContextValue {
   audioGuidanceEnabled: boolean;
   toggleAudioGuidance: () => void;
   speakContextGuidance: () => void;
+  simpleMode: boolean;
+  toggleSimpleMode: () => void;
   authReady: boolean;
   firebaseUser: User | null;
   demoMode: boolean;
@@ -386,6 +388,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try { return localStorage.getItem('safecircle_haptics_v1') !== 'false'; } catch { return true; }
   });
   const [audioGuidanceEnabled, setAudioGuidanceEnabled] = useState<boolean>(false);
+  const [simpleMode, setSimpleMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('safecircle_simple_mode_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const hapticsSupported = isHapticsSupported();
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -1443,6 +1452,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         showToast('Context-Aware Audio Guidance turned off.', 'info');
       }
+      return next;
+    });
+  }, [showToast]);
+
+  const toggleSimpleMode = useCallback(() => {
+    setSimpleMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('safecircle_simple_mode_v1', String(next));
+      } catch {
+        // ignore storage error
+      }
+      showToast(
+        next ? 'Simple Mode enabled — minimal, large-button view active.' : 'Simple Mode turned off.',
+        'info',
+      );
       return next;
     });
   }, [showToast]);
@@ -3208,6 +3233,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     audioGuidanceEnabled,
     toggleAudioGuidance,
     speakContextGuidance,
+    simpleMode,
+    toggleSimpleMode,
     authReady,
     firebaseUser,
     demoMode,

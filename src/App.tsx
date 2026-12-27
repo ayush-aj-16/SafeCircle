@@ -136,6 +136,7 @@ const AppShell: React.FC = () => {
     toggleVoiceSos,
     confirmVoiceSosNow,
     cancelVoiceSosPending,
+    simpleMode,
     signOutUser,
     profile,
     contacts,
@@ -390,80 +391,84 @@ const AppShell: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                aria-label={language === 'en' ? 'Switch language to Hindi' : 'Switch language to English'}
-                title="Switch English / Hindi"
-                className="inline-flex items-center gap-1 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#F3ECFF] shadow-sm transition-colors cursor-pointer shrink-0"
-              >
-                {language === 'en' ? 'EN / हिं' : 'हिं / EN'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('login')}
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#F3ECFF] to-[#FDE8F2] border border-white text-xs font-bold text-[#523996] hover:brightness-97 shadow-[0_6px_16px_-10px_rgba(116,86,201,0.35)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Users className="w-4 h-4 text-[#7456C9]" />
-                {t('switchRole')}
-              </button>
-              <button
-                type="button"
-                onClick={signOutUser}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5 text-[#7456C9]" />
-                {t('logOut')}
-              </button>
-              <button
-                type="button"
-                onClick={toggleVoiceAssist}
-                aria-pressed={voiceAssistEnabled}
-                aria-label={voiceAssistEnabled ? 'Turn off Voice Touch Assist' : 'Turn on Voice Touch Assist for low vision'}
-                title="Voice Touch Assist (speaks button names on touch — turn on each session)"
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-bold shadow-sm transition-colors cursor-pointer shrink-0 ${
-                  voiceAssistEnabled
-                    ? 'bg-[#6F53C4] border-[#6F53C4] text-white'
-                    : 'bg-white/90 border-[#ECDFF0] text-[#493B59] hover:bg-[#F3ECFF]'
-                }`}
-              >
-                {voiceAssistEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#7456C9]" />}
-                <span className="hidden md:inline">{voiceAssistEnabled ? t('voiceOn') : t('voiceAssist')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-semibold text-[#493B59] hover:bg-[#FDE8F2] shadow-sm transition-colors cursor-pointer shrink-0"
-                aria-label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-                title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-              >
-                {theme === 'light' ? (
-                  <Moon className="w-4 h-4 text-[#7456C9]" />
-                ) : (
-                  <Sun className="w-4 h-4 text-[#E59819]" />
-                )}
-                <span className="hidden md:inline">{theme === 'light' ? 'Dark' : 'Light'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAboutOpen(true)}
-                aria-label="About SafeCircle App"
-                title="About the app & all features"
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
-              >
-                <Info className="w-3.5 h-3.5 text-[#6F53C4]" />
-                <span className="hidden md:inline">About</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTopQrOpen(true)}
-                aria-label="Open Emergency ID QR Code"
-                title="Emergency ID QR (address & parent phone if unconscious)"
-                className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-white/95 border border-[#D8C5FF] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
-              >
-                <QrCode className="w-4 h-4 text-[#6F53C4]" />
-                <span className="hidden sm:inline">Emergency QR</span>
-              </button>
+              {!simpleMode && (
+                <>
+                  <button
+                    type="button"
+                    onClick={toggleLanguage}
+                    aria-label={language === 'en' ? 'Switch language to Hindi' : 'Switch language to English'}
+                    title="Switch English / Hindi"
+                    className="inline-flex items-center gap-1 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#F3ECFF] shadow-sm transition-colors cursor-pointer shrink-0"
+                  >
+                    {language === 'en' ? 'EN / हिं' : 'हिं / EN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('login')}
+                    className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#F3ECFF] to-[#FDE8F2] border border-white text-xs font-bold text-[#523996] hover:brightness-97 shadow-[0_6px_16px_-10px_rgba(116,86,201,0.35)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Users className="w-4 h-4 text-[#7456C9]" />
+                    {t('switchRole')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={signOutUser}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-[#7456C9]" />
+                    {t('logOut')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceAssist}
+                    aria-pressed={voiceAssistEnabled}
+                    aria-label={voiceAssistEnabled ? 'Turn off Voice Touch Assist' : 'Turn on Voice Touch Assist for low vision'}
+                    title="Voice Touch Assist (speaks button names on touch — turn on each session)"
+                    className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-bold shadow-sm transition-colors cursor-pointer shrink-0 ${
+                      voiceAssistEnabled
+                        ? 'bg-[#6F53C4] border-[#6F53C4] text-white'
+                        : 'bg-white/90 border-[#ECDFF0] text-[#493B59] hover:bg-[#F3ECFF]'
+                    }`}
+                  >
+                    {voiceAssistEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#7456C9]" />}
+                    <span className="hidden md:inline">{voiceAssistEnabled ? t('voiceOn') : t('voiceAssist')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-semibold text-[#493B59] hover:bg-[#FDE8F2] shadow-sm transition-colors cursor-pointer shrink-0"
+                    aria-label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+                    title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+                  >
+                    {theme === 'light' ? (
+                      <Moon className="w-4 h-4 text-[#7456C9]" />
+                    ) : (
+                      <Sun className="w-4 h-4 text-[#E59819]" />
+                    )}
+                    <span className="hidden md:inline">{theme === 'light' ? 'Dark' : 'Light'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAboutOpen(true)}
+                    aria-label="About SafeCircle App"
+                    title="About the app & all features"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
+                  >
+                    <Info className="w-3.5 h-3.5 text-[#6F53C4]" />
+                    <span className="hidden md:inline">About</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTopQrOpen(true)}
+                    aria-label="Open Emergency ID QR Code"
+                    title="Emergency ID QR (address & parent phone if unconscious)"
+                    className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-white/95 border border-[#D8C5FF] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
+                  >
+                    <QrCode className="w-4 h-4 text-[#6F53C4]" />
+                    <span className="hidden sm:inline">Emergency QR</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => navigate('battery')}

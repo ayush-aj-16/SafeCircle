@@ -147,6 +147,7 @@ export const DashboardScreen: React.FC = () => {
     setShakeSosEnabled,
     demoMode,
     firebaseUser,
+    simpleMode,
     parentMessages,
     familyChatMessages,
     sendFamilyChatMessage,
@@ -308,6 +309,131 @@ export const DashboardScreen: React.FC = () => {
       surface: 'bg-gradient-to-br from-[#FFF2F8] via-[#FFFFFF] to-[#FDE2EE] border-white shadow-[0_10px_24px_-14px_rgba(229,122,167,0.34)]',
     },
   ];
+
+  if (simpleMode) {
+    const firstContact = [...contacts].sort((a, b) => a.priority - b.priority)[0];
+    return (
+      <div className="max-w-3xl mx-auto space-y-6 py-2">
+        <div className="rounded-[32px] border-2 border-white bg-gradient-to-r from-[#FFF6FA] via-[#FFF9F2] to-[#F2ECFF] p-6 sm:p-8 shadow-[0_18px_40px_-18px_rgba(131,102,206,0.2)] text-center space-y-2">
+          <p className="text-xs font-bold text-[#7456C9]">Simple Safety View</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#493B59]">
+            {t('welcomeUserPrefix')} {welcomeName}
+          </h1>
+          <p className="text-sm text-[#6E5F7E]">
+            Large, clear buttons for quick help. Tap any button below.
+          </p>
+        </div>
+
+        <div className="rounded-[32px] bg-gradient-to-b from-[#FFF6F9] via-[#FFFFFF] to-[#FFE7EE] border-2 border-white shadow-[0_20px_44px_-18px_rgba(235,74,106,0.24)] p-8 flex flex-col items-center text-center space-y-4">
+          <button
+            type="button"
+            onClick={() => triggerEmergency('manual_sos')}
+            className="w-48 h-48 rounded-full pastel-btn-sos flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <AlertOctagon className="w-10 h-10" />
+            <span className="font-display text-3xl font-bold">SOS HELP</span>
+          </button>
+          <p className="text-sm font-semibold text-[#6E5F7E]">
+            Tap the red button if you need immediate emergency help.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {firstContact && (
+            <a
+              href={`tel:${firstContact.phone}`}
+              className="pastel-card p-6 flex items-center gap-4 hover:bg-[#FAF7FC]"
+            >
+              <PastelIconOrb tone="mint" size="md">
+                <PhoneCall className="w-5 h-5" />
+              </PastelIconOrb>
+              <div>
+                <p className="font-display text-lg font-bold text-[#493B59]">Call {firstContact.name}</p>
+                <p className="text-xs font-semibold text-[#6E5F7E]">{firstContact.phone}</p>
+              </div>
+            </a>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
+              const urgentMsg = `I don’t feel safe right now and need your help. Please call me as soon as you receive this. My current or last known location is: ${mapsUrl}. If you can’t reach me, please contact emergency services.`;
+              sendFamilyChatMessage('user', urgentMsg);
+              startPriorityEscalation(urgentMsg, 15);
+            }}
+            className="pastel-card p-6 flex items-center gap-4 text-left cursor-pointer"
+          >
+            <PastelIconOrb tone="blush" size="md">
+              <MessageCircle className="w-5 h-5" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-lg font-bold text-[#493B59]">Alert Family Now</p>
+              <p className="text-xs font-semibold text-[#6E5F7E]">Sends location to {firstContact?.name || 'family'}</p>
+            </div>
+          </button>
+
+          <a href="tel:108" className="pastel-card p-6 flex items-center gap-4">
+            <PastelIconOrb tone="peach" size="md">
+              <Hospital className="w-5 h-5" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-lg font-bold text-[#493B59]">Ambulance (108)</p>
+              <p className="text-xs font-semibold text-[#6E5F7E]">Medical emergency call</p>
+            </div>
+          </a>
+
+          <a href="tel:112" className="pastel-card p-6 flex items-center gap-4">
+            <PastelIconOrb tone="lavender" size="md">
+              <Shield className="w-5 h-5" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-lg font-bold text-[#493B59]">Police (112)</p>
+              <p className="text-xs font-semibold text-[#6E5F7E]">Emergency police helpline</p>
+            </div>
+          </a>
+
+          <button
+            type="button"
+            onClick={() => scheduleFakeCall('Family', 'Mobile Call', 2)}
+            className="pastel-card p-6 flex items-center gap-4 text-left cursor-pointer"
+          >
+            <PastelIconOrb tone="blue" size="md">
+              <PhoneCall className="w-5 h-5" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-lg font-bold text-[#493B59]">Fake Call</p>
+              <p className="text-xs font-semibold text-[#6E5F7E]">Rings in 2 seconds</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={speakContextGuidance}
+            className="pastel-card p-6 flex items-center gap-4 text-left cursor-pointer"
+          >
+            <PastelIconOrb tone="lavender" size="md">
+              <Volume2 className="w-5 h-5" />
+            </PastelIconOrb>
+            <div>
+              <p className="font-display text-lg font-bold text-[#493B59]">Speak Status</p>
+              <p className="text-xs font-semibold text-[#6E5F7E]">Hear nearby help &amp; safety status</p>
+            </div>
+          </button>
+        </div>
+
+        <div className="text-center pt-2">
+          <button
+            type="button"
+            onClick={() => setScreen('privacy')}
+            className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+          >
+            Change Simple Mode in Settings →
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -1059,6 +1185,7 @@ export const SosScreen: React.FC = () => {
     audioGuidanceEnabled,
     toggleAudioGuidance,
     speakContextGuidance,
+    simpleMode,
     t,
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);

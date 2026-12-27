@@ -743,7 +743,7 @@ export const UserProfileScreen: React.FC = () => {
 };
 
 export const PrivacySettingsScreen: React.FC = () => {
-  const { profile, updateProfile } = useApp();
+  const { profile, updateProfile, simpleMode, toggleSimpleMode } = useApp();
   const toggles: { key: keyof typeof profile; title: string; desc: string }[] = [
     { key: 'locationConsentGranted', title: 'Foreground GPS Location Consent', desc: 'Required for SafeRoute scoring, SafeSpot distances, and active SOS coordinates.' },
     { key: 'backgroundLocationConsent', title: 'Background Location Consent', desc: 'Used only during active SafeCircle journeys on supported native Android builds.' },
@@ -761,6 +761,20 @@ export const PrivacySettingsScreen: React.FC = () => {
         </p>
       </div>
       <div className="pastel-card divide-y divide-[#F3E8F1]">
+        <label className="p-5 flex items-start justify-between gap-4 cursor-pointer bg-[#FAF7FC]/70 rounded-t-[1.85rem]">
+          <div>
+            <p className="font-display text-sm font-semibold text-[#493B59]">Simple Mode (For Older Women · Minimal View)</p>
+            <p className="text-xs text-[#6E5F7E] mt-1">
+              Simplifies the home screen to large, easy-to-read SOS, Call Family, Hospital, and Police buttons with minimal clutter.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={simpleMode}
+            onChange={toggleSimpleMode}
+            className="mt-1 h-5 w-5 accent-[#6F53C4] shrink-0"
+          />
+        </label>
         {toggles.map((t) => (
           <label key={t.key} className="p-5 flex items-start justify-between gap-4 cursor-pointer">
             <div>
