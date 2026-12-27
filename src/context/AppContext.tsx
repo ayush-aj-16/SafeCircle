@@ -360,6 +360,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) {
       return 'dashboard';
     }
+    try {
+      const saved = localStorage.getItem('safecircle_active_screen_v1') as ScreenId | null;
+      if (saved && !['splash', 'onboarding', 'login', 'register'].includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage error
+    }
     return 'splash';
   });
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -633,10 +641,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [theme]);
 
-  // Splash brief intro -> onboarding
+  // Persist active logged-in screen across page refreshes
+  useEffect(() => {
+    try {
+      if (!['splash', 'onboarding', 'login', 'register'].includes(screen)) {
+        localStorage.setItem('safecircle_active_screen_v1', screen);
+      }
+    } catch {
+      // ignore storage error
+    }
+  }, [screen]);
+
+  // Splash brief intro -> onboarding (or dashboard if already signed in)
   useEffect(() => {
     if (screen !== 'splash') return;
-    const id = window.setTimeout(() => setScreen('onboarding'), 1100);
+    const id = window.setTimeout(() => {
+      setScreen(auth.currentUser ? 'dashboard' : 'onboarding');
+    }, 1100);
     return () => window.clearTimeout(id);
   }, [screen]);
 
@@ -1224,6 +1245,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuthReady(true);
       if (user) {
         setDemoMode(false);
+        setScreen((prev) =>
+          ['splash', 'onboarding', 'login', 'register'].includes(prev) ? 'dashboard' : prev,
+        );
         const authDisplayName = user.displayName?.trim();
         const emailHandle = user.email?.split('@')[0]?.trim();
         setProfile((prev) => ({
@@ -1607,6 +1631,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setProfile(DEFAULT_PROFILE);
     setDemoMode(true);
+    try {
+      localStorage.removeItem('safecircle_active_screen_v1');
+    } catch {
+      // ignore storage error
+    }
     setScreen('login');
   }, []);
 

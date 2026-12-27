@@ -404,14 +404,6 @@ const AppShell: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate('login')}
-                    className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#F3ECFF] to-[#FDE8F2] border border-white text-xs font-bold text-[#523996] hover:brightness-97 shadow-[0_6px_16px_-10px_rgba(116,86,201,0.35)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Users className="w-4 h-4 text-[#7456C9]" />
-                    {t('switchRole')}
-                  </button>
-                  <button
-                    type="button"
                     onClick={signOutUser}
                     className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#FCE8F0] shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
@@ -601,17 +593,6 @@ const AppShell: React.FC = () => {
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  navigate('login');
-                }}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#F3ECFF] to-[#FDE8F2] border border-white text-xs font-bold text-[#523996] cursor-pointer"
-              >
-                <Users className="w-3.5 h-3.5" />
-                {t('switchRole')}
-              </button>
               <button
                 type="button"
                 onClick={() => {
