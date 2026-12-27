@@ -435,7 +435,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
   const [isOnlineReal, setIsOnlineReal] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
-  const [simulateOffline, setSimulateOffline] = useState(false);
+  const [simulateOffline, setSimulateOfflineState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('safecircle_offline_mode_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const setSimulateOffline = useCallback((v: boolean) => {
+    setSimulateOfflineState(v);
+    try {
+      localStorage.setItem('safecircle_offline_mode_v1', String(v));
+    } catch {
+      // ignore storage error
+    }
+  }, []);
   const [simulateLowBattery, setSimulateLowBattery] = useState(false);
   const [simulateCriticalBattery, setSimulateCriticalBattery] = useState(false);
   const [batteryPercentReal, setBatteryPercentReal] = useState(78);
@@ -1375,8 +1389,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               email: user.email || '',
               role: user.email === ADMIN_BOOTSTRAP_EMAIL && user.emailVerified ? 'admin' : requestedRole,
             };
+            const { homeAddress: _ha, weightKg: _wk, ...firestoreInitial } = initial;
             await setDoc(userRef, {
-              ...initial,
+              ...firestoreInitial,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
