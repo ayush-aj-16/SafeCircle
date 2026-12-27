@@ -74,16 +74,37 @@ npm run lint     # TypeScript check
 4. **Demo Mode Data**: Sample safe spots, unsafe zones, campus tickets, and analytics series shown before live records are populated are clearly labeled as demo reference data.
 5. **Emergency Services**: Always contact local emergency numbers (`112` / `911` / `181`) directly when in immediate danger.
 
-## 📸 Screenshots
+## 📸 SafeCircle Screenshots
 
-### Home Screen
-![SafeCircle Home](Screenshots/homepage.png)
+### Login
+![Login](Screenshots/loginpage.png)
 
-### SOS Emergency Interface
-![SOS Interface](screenshots/afterlogin.png)
+### Home Dashboard
+![Home](Screenshots/homepage.png)
 
-### Guardian Dashboard
-![Guardian Dashboard](screenshots/guardian.png)
+### After Login
+![Dashboard](Screenshots/afterlogin.png)
 
-### fakecall Features
-![Accessibility](screenshots/fakecall.png)
+### Guardian Mode
+![Guardian](Screenshots/guardian.png)
+
+### AI Chatbot
+![AI Chatbot](Screenshots/ai%20chatboat%20feature.png)
+
+### AI Audio
+![AI Audio](Screenshots/ai%20audio.png)
+
+### Fake Call
+![Fake Call](Screenshots/fakecall.png)
+
+### Nearby Hospitals
+![Nearby Hospitals](Screenshots/nearby%20hospital.png)
+
+### Additional Features
+![Other Features](Screenshots/otherfeature.png)
+
+### Preloaded Messages
+![Messages](Screenshots/preloaded%20messages.png)
+
+### Settings
+![Settings](Screenshots/setting.png)
