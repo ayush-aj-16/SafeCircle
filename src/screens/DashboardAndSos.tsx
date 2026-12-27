@@ -125,6 +125,7 @@ export const DashboardScreen: React.FC = () => {
     operationalMode,
     batteryPercent,
     batteryCharging,
+    lowBatteryWarningActive,
     location,
     lastKnownLocation,
     locationError,
@@ -339,9 +340,14 @@ export const DashboardScreen: React.FC = () => {
               {batteryCharging ? (
                 <BatteryCharging className="w-3.5 h-3.5 text-[#7456C9]" />
               ) : (
-                <Battery className="w-3.5 h-3.5 text-[#6E5F7E]" />
+                <Battery className={`w-3.5 h-3.5 ${lowBatteryWarningActive ? 'text-[#C83752]' : 'text-[#6E5F7E]'}`} />
               )}
               {batteryPercent}%
+              {lowBatteryWarningActive && (
+                <span className="px-2 py-0.5 rounded-full bg-[#FFE3DC] border border-[#F5B7AC] text-[#9C3325] text-[10px] font-bold">
+                  Phone Discharging
+                </span>
+              )}
             </span>
             <span aria-hidden="true" className="text-[#B8A8C9]">·</span>
             <button

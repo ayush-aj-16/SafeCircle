@@ -445,6 +445,22 @@ const AppShell: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => navigate('battery')}
+                title="Battery & Offline Status"
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-bold shadow-sm transition-colors cursor-pointer shrink-0 ${
+                  lowBatteryWarningActive
+                    ? 'bg-[#FFE3DC] border-[#F5B7AC] text-[#9C3325] animate-pulse'
+                    : 'bg-white/90 border-[#ECDFF0] text-[#493B59] hover:bg-[#FAF7FC]'
+                }`}
+              >
+                <Battery className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{batteryPercent}%</span>
+                {lowBatteryWarningActive && (
+                  <span className="hidden sm:inline">· Discharging</span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={toggleVoiceSos}
                 aria-pressed={voiceSosEnabled}
                 aria-label={voiceSosEnabled ? 'Turn off Voice SOS' : 'Turn on Voice-activated SOS'}
@@ -481,9 +497,9 @@ const AppShell: React.FC = () => {
               <span className="font-bold inline-flex items-center gap-2">
                 <Battery className="w-4 h-4 shrink-0" />
                 {lowBatteryWarningActive && offlineWarningActive
-                  ? `Low Battery (${batteryPercent}%) & Offline — alerts queued locally`
+                  ? `Phone Discharging (${batteryPercent}%) & Offline — alerts queued locally`
                   : lowBatteryWarningActive
-                    ? `Low Battery Warning (${batteryPercent}%) — power-saving & guardian sync active`
+                    ? `Phone Discharging — Low Battery (${batteryPercent}%). Connect charger; last location saved.`
                     : 'Offline Warning — device disconnected, emergency queue active'}
               </span>
               <span className="font-mono text-[11px] tabular-nums">
