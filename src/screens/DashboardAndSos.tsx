@@ -1040,6 +1040,8 @@ export const SosScreen: React.FC = () => {
     profile,
     updateProfile,
     contacts,
+    safePlaces,
+    unsafeZones,
     location,
     isOnline,
     setScreen,
@@ -1241,6 +1243,29 @@ export const SosScreen: React.FC = () => {
     activeAlert?.triggerType || 'manual_sos',
   );
 
+  const exitDirectionLabel = (fromLat: number, fromLng: number, toLat: number, toLng: number) => {
+    const ns = toLat >= fromLat ? 'North' : 'South';
+    const ew = toLng >= fromLng ? 'East' : 'West';
+    return `Head ${ns}-${ew}`;
+  };
+
+  const alternativeExitRoutes = [...safePlaces]
+    .filter((p) => p.verificationStatus === 'verified')
+    .map((p) => {
+      const dist = haversineMeters(location, p);
+      const mid = { lat: (location.lat + p.lat) / 2, lng: (location.lng + p.lng) / 2 };
+      const hazardNear = unsafeZones.some((z) => haversineMeters(mid, z) <= z.radiusMeters * 1.1);
+      return {
+        ...p,
+        dist,
+        walkMins: Math.max(1, Math.round(dist / 75)),
+        direction: exitDirectionLabel(location.lat, location.lng, p.lat, p.lng),
+        hazardNear,
+      };
+    })
+    .sort((a, b) => (a.hazardNear === b.hazardNear ? a.dist - b.dist : a.hazardNear ? 1 : -1))
+    .slice(0, 3);
+
   const responseModes: { id: PhoneResponseMode; label: string }[] = [
     { id: 'both', label: 'Vibration + Alarm' },
     { id: 'alarm', label: 'Loud Alarm' },
@@ -1402,6 +1427,60 @@ export const SosScreen: React.FC = () => {
                   Download Recording
                 </a>
               )}
+            </div>
+          </div>
+
+          {/* Nearby Alternative Exit Routes during Emergency */}
+          <div className="rounded-3xl bg-white/95 border border-[#EFE4EE] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-display text-sm font-semibold text-[#493B59] flex items-center gap-2">
+                  <Route className="w-4 h-4 text-[#2D8A64]" />
+                  Nearby Alternative Exit Routes (Safest Escapes)
+                </p>
+                <p className="text-xs text-[#6E5F7E]">
+                  Closest verified safe spots ranked to avoid nearby unsafe zones.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScreen('saferoute')}
+                className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+              >
+                Open SafeRoute Map →
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {alternativeExitRoutes.map((exit, idx) => (
+                <div
+                  key={exit.id}
+                  className={`rounded-2xl border p-3.5 space-y-2 text-xs ${
+                    idx === 0
+                      ? 'bg-[#EEFAF3] border-[#8AD1AE]'
+                      : 'bg-[#FAF7FC] border-[#EFE4EE]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-bold text-[#493B59] leading-snug">{exit.name}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-white text-[10px] font-bold text-[#2D8A64] shrink-0">
+                      {idx === 0 ? 'Best Exit' : `Alt #${idx}`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-[#6E5F7E]">
+                    {exit.direction} · ~{exit.walkMins} min walk ({exit.dist < 1000 ? `${Math.round(exit.dist)} m` : `${(exit.dist / 1000).toFixed(1)} km`})
+                  </p>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&origin=${location.lat},${location.lng}&destination=${exit.lat},${exit.lng}&travelmode=walking`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E5DCE9] font-bold text-[#6F53C4] hover:bg-[#F5EFFF]"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Walk Exit Route
+                  </a>
+                </div>
+              ))}
             </div>
           </div>
 
