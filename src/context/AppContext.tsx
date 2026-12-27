@@ -390,7 +390,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'en';
   });
   const [voiceAssistEnabled, setVoiceAssistEnabled] = useState(false);
-  const [voiceSosEnabled, setVoiceSosEnabled] = useState(false);
+  const [voiceSosEnabled, setVoiceSosEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('safecircle_voice_wake_pref_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [voiceSosLastHeard, setVoiceSosLastHeard] = useState('');
   const [voiceSosPending, setVoiceSosPending] = useState<{ keyword: string; remainingSeconds: number } | null>(null);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => {
@@ -1604,7 +1610,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (voiceSosEnabled) {
       setVoiceSosEnabled(false);
       setVoiceSosLastHeard('');
-      showToast('Voice-activated SOS turned off.', 'info');
+      try {
+        localStorage.setItem('safecircle_voice_wake_pref_v1', 'false');
+      } catch {
+        // ignore
+      }
+      showToast('Voice Wake SOS ("Help Help") turned off.', 'info');
       return;
     }
     const win = window as unknown as {
@@ -1620,8 +1631,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     setVoiceSosEnabled(true);
+    try {
+      localStorage.setItem('safecircle_voice_wake_pref_v1', 'true');
+    } catch {
+      // ignore
+    }
     showToast(
-      `Voice SOS active! Say "Help", "SOS", "Bachao", or "${profile.safeWord || 'Sunflower'}" to trigger SOS.`,
+      `Voice Wake SOS ON! Say "Help Help" (2–3 times) or "${profile.safeWord || 'Sunflower'}" to auto-activate SOS & security.`,
       'success',
     );
   }, [voiceSosEnabled, profile.safeWord, showToast]);
@@ -1965,14 +1981,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setVoiceSosPending(null);
           speakLabel('Voice SOS cancelled.');
           showToast('Voice SOS cancelled by voice command.', 'info');
+          return;
         }
+      }
+
+      // Count repeated distress words ("help help", "help help help", "bachao bachao", "sos sos")
+      const repeatMatches = normalized.match(/\b(help|sos|bachao|madad)\b|मदद|बचाओ/g) || [];
+      if (repeatMatches.length >= 2) {
+        stopped = true;
+        try {
+          rec.stop();
+        } catch {
+          // ignore
+        }
+        setVoiceSosPending(null);
+        setAudioGuidanceEnabled(true);
+        setProfile((prev) => ({ ...prev, shakeSosEnabled: true }));
+        speakLabel('Help heard multiple times. Activating SOS and all security features now.');
+        triggerEmergency('voiceguard_ai', {
+          detectedClass: `Repeated Voice Wake ("${repeatMatches.slice(-3).join(' ')}")`,
+          confidence: 0.99,
+          notes: 'Auto-activated SOS, camera/mic, audio guidance, and Shake-to-SOS after repeated "Help" wake phrase.',
+        }).catch(() => undefined);
         return;
       }
 
       const matched = keywords.find((kw) => normalized.includes(kw));
-      if (matched) {
+      if (matched && !voiceSosPending) {
         triggerHaptic('warn', hapticsEnabled);
-        speakLabel(`Voice command ${matched} heard. Sending SOS in 5 seconds. Say cancel to stop.`);
+        speakLabel(`Voice command ${matched} heard. Say help again to activate immediately, or cancel in 5 seconds.`);
         setVoiceSosPending({ keyword: matched, remainingSeconds: 5 });
       }
     };
@@ -2009,7 +2046,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // ignore stop error
       }
     };
-  }, [voiceSosEnabled, activeAlert, language, profile.safeWord, voiceSosPending, hapticsEnabled, speakLabel, showToast]);
+  }, [voiceSosEnabled, activeAlert, language, profile.safeWord, voiceSosPending, hapticsEnabled, speakLabel, showToast, triggerEmergency]);
 
   const confirmVoiceSosNow = useCallback(() => {
     if (!voiceSosPending) return;
