@@ -34,6 +34,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import type { TranslationKey } from './lib/i18n';
 import { FakeCallModal } from './components/FakeCallModal';
 import { AboutAppModal } from './components/AboutAppModal';
+import { FloatingBubble } from './components/FloatingBubble';
 import { EmergencyQrModal, EmergencyQrScanView, parseEmergencyQrFromUrl } from './components/EmergencyQrModal';
 import { EtaSafetyCheckModal } from './components/EtaSafetyCheckModal';
 import { ShakeSosModal } from './components/ShakeSosModal';
@@ -761,6 +762,7 @@ const AppShell: React.FC = () => {
         }}
       />
       <AboutAppModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      {screen !== 'dashboard' && <FloatingBubble />}
       {voiceSosPending && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-[28px] bg-white border-2 border-[#F5B7AC] shadow-2xl p-6 text-center space-y-4">
