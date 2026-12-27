@@ -1376,6 +1376,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [hapticsEnabled]);
 
   const toggleTheme = useCallback(() => {
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement;
+      root.classList.add('theme-transitioning');
+      window.setTimeout(() => {
+        root.classList.remove('theme-transitioning');
+      }, 650);
+    }
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
