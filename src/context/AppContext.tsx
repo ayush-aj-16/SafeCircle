@@ -80,6 +80,7 @@ import type {
   PhoneResponseMode,
   SafePlaceItem,
   SafetyReportItem,
+  SavedEmergencyAudio,
   ScreenId,
   TrustedContactItem,
   UnsafeZoneItem,
@@ -284,10 +285,19 @@ interface AppContextValue {
 
   // Two-way User <-> Parent/Guardian Chat
   familyChatMessages: FamilyChatMessage[];
-  sendFamilyChatMessage: (sender: 'user' | 'parent', text: string) => void;
+  sendFamilyChatMessage: (
+    sender: 'user' | 'parent',
+    text: string,
+    audio?: { dataUrl: string; durationSeconds: number },
+  ) => void;
   markFamilyChatRead: (viewer: 'user' | 'parent') => void;
   deleteFamilyChatMessage: (id: string) => void;
   clearFamilyChatHistory: () => void;
+
+  // Pre-recorded Emergency Audio Message
+  emergencyAudio: SavedEmergencyAudio | null;
+  saveEmergencyAudio: (audio: SavedEmergencyAudio) => void;
+  clearEmergencyAudio: () => void;
 
   // Priority Contact Escalation (1st person -> 2nd person if not accepted)
   contactEscalation: ContactEscalationState | null;
@@ -507,6 +517,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ];
   });
   const [contactEscalation, setContactEscalation] = useState<ContactEscalationState | null>(null);
+  const [emergencyAudio, setEmergencyAudio] = useState<SavedEmergencyAudio | null>(() => {
+    try {
+      const raw = localStorage.getItem('safecircle_emergency_audio_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedEmergencyAudio;
+        if (parsed?.dataUrl) return parsed;
+      }
+    } catch {
+      // ignore storage error
+    }
+    return null;
+  });
 
   const [voiceGuard, setVoiceGuard] = useState<VoiceGuardMetrics>({
     active: false,
@@ -765,9 +787,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [familyChatMessages]);
 
   const sendFamilyChatMessage = useCallback(
-    (sender: 'user' | 'parent', text: string) => {
+    (
+      sender: 'user' | 'parent',
+      text: string,
+      audio?: { dataUrl: string; durationSeconds: number },
+    ) => {
       const clean = text.trim();
-      if (!clean) return;
+      if (!clean && !audio) return;
       const msg: FamilyChatMessage = {
         id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         sender,
@@ -776,6 +802,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? profile.displayName || 'SafeCircle Member'
             : wardGuardianLinks.find((l) => l.status === 'active')?.guardianName || 'Parent / Guardian',
         text: clean.slice(0, 500),
+        ...(audio ? { audioDataUrl: audio.dataUrl, audioDurationSeconds: audio.durationSeconds } : {}),
         createdAtIso: new Date().toISOString(),
         readByRecipient: false,
       };
@@ -784,6 +811,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [profile.displayName, wardGuardianLinks, showToast],
   );
+
+  const saveEmergencyAudio = useCallback(
+    (audio: SavedEmergencyAudio) => {
+      setEmergencyAudio(audio);
+      try {
+        localStorage.setItem('safecircle_emergency_audio_v1', JSON.stringify(audio));
+      } catch {
+        // ignore quota error
+      }
+      showToast(`Emergency audio saved (${audio.durationSeconds}s).`, 'success');
+    },
+    [showToast],
+  );
+
+  const clearEmergencyAudio = useCallback(() => {
+    setEmergencyAudio(null);
+    try {
+      localStorage.removeItem('safecircle_emergency_audio_v1');
+    } catch {
+      // ignore storage error
+    }
+    showToast('Saved emergency audio removed.', 'info');
+  }, [showToast]);
 
   const markFamilyChatRead = useCallback((viewer: 'user' | 'parent') => {
     const targetSender = viewer === 'user' ? 'parent' : 'user';
@@ -3266,6 +3316,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     markFamilyChatRead,
     deleteFamilyChatMessage,
     clearFamilyChatHistory,
+    emergencyAudio,
+    saveEmergencyAudio,
+    clearEmergencyAudio,
     contactEscalation,
     startPriorityEscalation,
     acceptPriorityEscalation,

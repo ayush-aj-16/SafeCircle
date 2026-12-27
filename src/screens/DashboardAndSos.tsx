@@ -153,6 +153,9 @@ export const DashboardScreen: React.FC = () => {
     sendParentMessage,
     deleteFamilyChatMessage,
     clearFamilyChatHistory,
+    emergencyAudio,
+    saveEmergencyAudio,
+    clearEmergencyAudio,
     contactEscalation,
     startPriorityEscalation,
     acceptPriorityEscalation,
@@ -161,6 +164,60 @@ export const DashboardScreen: React.FC = () => {
   } = useApp();
   const [chatDraft, setChatDraft] = useState('');
   const [ambulanceOpen, setAmbulanceOpen] = useState(false);
+  const [recordingAudio, setRecordingAudio] = useState(false);
+  const audioRecRef = useRef<MediaRecorder | null>(null);
+  const audioStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioStartRef = useRef<number>(0);
+
+  const toggleEmergencyAudioRecord = async () => {
+    if (recordingAudio && audioRecRef.current) {
+      try {
+        audioRecRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setRecordingAudio(false);
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioStreamRef.current = stream;
+      audioChunksRef.current = [];
+      audioStartRef.current = Date.now();
+      const rec = new MediaRecorder(stream);
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      rec.onstop = () => {
+        stopMediaStream(audioStreamRef.current);
+        audioStreamRef.current = null;
+        if (audioChunksRef.current.length > 0) {
+          const blob = new Blob(audioChunksRef.current, { type: rec.mimeType || 'audio/webm' });
+          const durationSeconds = Math.max(1, Math.round((Date.now() - audioStartRef.current) / 1000));
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            if (typeof reader.result === 'string') {
+              saveEmergencyAudio({
+                dataUrl: reader.result,
+                durationSeconds,
+                recordedAtIso: new Date().toISOString(),
+              });
+            }
+          };
+          reader.readAsDataURL(blob);
+        }
+      };
+      rec.start();
+      audioRecRef.current = rec;
+      setRecordingAudio(true);
+    } catch {
+      setRecordingAudio(false);
+    }
+  };
 
   useEffect(() => {
     markFamilyChatRead('user');
@@ -689,19 +746,71 @@ export const DashboardScreen: React.FC = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
-            const urgentMsg = `I don’t feel safe right now and need your help. Please call me as soon as you receive this. My current or last known location is: ${mapsUrl}. If you can’t reach me, please contact emergency services.`;
-            sendFamilyChatMessage('user', urgentMsg);
-            startPriorityEscalation(urgentMsg, 15);
-          }}
-          className="w-full py-3 px-4 rounded-2xl pastel-btn-sos text-xs font-display font-bold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(235,74,106,0.55)] cursor-pointer"
-        >
-          <AlertOctagon className="w-4 h-4 shrink-0" />
-          Send Urgent Preloaded Message (Priority #1 → #2 Escalation)
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
+              const urgentMsg = `I don’t feel safe right now and need your help. Please call me as soon as you receive this. My current or last known location is: ${mapsUrl}. If you can’t reach me, please contact emergency services.`;
+              sendFamilyChatMessage('user', urgentMsg);
+              startPriorityEscalation(urgentMsg, 15);
+            }}
+            className="w-full py-3 px-4 rounded-2xl pastel-btn-sos text-xs font-display font-bold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(235,74,106,0.55)] cursor-pointer"
+          >
+            <AlertOctagon className="w-4 h-4 shrink-0" />
+            Send Urgent Preloaded Message (Priority #1 → #2)
+          </button>
+
+          <button
+            type="button"
+            disabled={!emergencyAudio}
+            onClick={() => {
+              if (!emergencyAudio) return;
+              const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
+              const caption = `Emergency Voice Note (${emergencyAudio.durationSeconds}s) · Location: ${mapsUrl}`;
+              sendFamilyChatMessage('user', caption, {
+                dataUrl: emergencyAudio.dataUrl,
+                durationSeconds: emergencyAudio.durationSeconds,
+              });
+              startPriorityEscalation(caption, 15);
+            }}
+            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#8E72E8] to-[#6F53C4] text-white text-xs font-display font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+          >
+            <Mic className="w-4 h-4 shrink-0" />
+            {emergencyAudio
+              ? `Send Recorded Audio (${emergencyAudio.durationSeconds}s) to Parent`
+              : 'Record Emergency Audio Below First'}
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-[#EFE4EE] bg-[#FAF7FC] p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleEmergencyAudioRecord}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer ${
+                recordingAudio
+                  ? 'pastel-btn-sos'
+                  : 'bg-white border border-[#DFD2FA] text-[#5B41A8]'
+              }`}
+            >
+              {recordingAudio ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+              {recordingAudio ? 'Stop & Save Audio' : emergencyAudio ? 'Re-record Emergency Audio' : 'Record Emergency Audio'}
+            </button>
+            {emergencyAudio && (
+              <button
+                type="button"
+                onClick={clearEmergencyAudio}
+                className="px-3 py-2 rounded-full bg-white border border-[#EFE4EE] text-[11px] font-bold text-[#9C3325] cursor-pointer"
+              >
+                Delete Audio
+              </button>
+            )}
+          </div>
+          {emergencyAudio && (
+            <audio controls src={emergencyAudio.dataUrl} className="h-8 max-w-xs" />
+          )}
+        </div>
 
         {contactEscalation && (
           <div className="rounded-2xl border border-[#F3D5A3] bg-[#FFF8EB] p-4 space-y-3">
@@ -796,6 +905,9 @@ export const DashboardScreen: React.FC = () => {
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
+                    {msg.audioDataUrl && (
+                      <audio controls src={msg.audioDataUrl} className="h-8 w-full max-w-[230px]" />
+                    )}
                     <p className={`text-[10px] ${isUser ? 'text-white/80' : 'text-[#8A7B99]'}`}>
                       {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       {isUser ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}

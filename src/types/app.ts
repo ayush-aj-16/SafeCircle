@@ -278,9 +278,17 @@ export interface FamilyChatMessage {
   sender: 'user' | 'parent';
   senderName: string;
   text: string;
+  audioDataUrl?: string;
+  audioDurationSeconds?: number;
   createdAtIso: string;
   readByRecipient: boolean;
   readAtIso?: string;
+}
+
+export interface SavedEmergencyAudio {
+  dataUrl: string;
+  durationSeconds: number;
+  recordedAtIso: string;
 }
 
 export interface ContactEscalationRecipient {

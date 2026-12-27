@@ -641,6 +641,9 @@ export const GuardianDashboardScreen: React.FC = () => {
                                 <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
+                            {msg.audioDataUrl && (
+                              <audio controls src={msg.audioDataUrl} className="h-8 w-full max-w-[220px]" />
+                            )}
                             <p className={`text-[10px] ${isParent ? 'text-white/80' : 'text-[#8A7B99]'}`}>
                               {msg.senderName} · {new Date(msg.createdAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               {isParent ? (msg.readByRecipient ? ' · Read' : ' · Sent') : ''}
