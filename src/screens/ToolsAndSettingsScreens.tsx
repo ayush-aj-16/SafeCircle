@@ -8,6 +8,8 @@ import {
   ExternalLink,
   Lock,
   MapPin,
+  Mic,
+  MicOff,
   PhoneCall,
   QrCode,
   RefreshCw,
@@ -15,6 +17,8 @@ import {
   Share2,
   Shield,
   Trash2,
+  Volume2,
+  VolumeX,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -216,7 +220,7 @@ interface ChatMsg {
 }
 
 export const AiAssistantScreen: React.FC = () => {
-  const { location, operationalMode, activeJourney, voiceGuard, batteryPercent } = useApp();
+  const { location, operationalMode, activeJourney, voiceGuard, batteryPercent, language, showToast } = useApp();
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'assistant',
@@ -226,6 +230,35 @@ export const AiAssistantScreen: React.FC = () => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [autoSpeakReplies, setAutoSpeakReplies] = useState(true);
+  const recognitionRef = React.useRef<{ stop: () => void } | null>(null);
+
+  const speakBotReply = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+    u.rate = 1.0;
+    window.speechSynthesis.speak(u);
+  };
+
+  const stopBotSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  React.useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      stopBotSpeech();
+    };
+  }, []);
 
   const sendMessage = async (textOverride?: string) => {
     const query = (textOverride ?? input).trim();
@@ -256,6 +289,9 @@ export const AiAssistantScreen: React.FC = () => {
         throw new Error(data?.error || 'Could not reach AI Safety Assistant.');
       }
       setMessages((prev) => [...prev, { role: 'assistant', text: data.reply }]);
+      if (autoSpeakReplies) {
+        speakBotReply(data.reply);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error calling AI assistant.');
     } finally {
@@ -269,14 +305,85 @@ export const AiAssistantScreen: React.FC = () => {
     'Someone seems to be following me near a bus stop. What should I do?',
   ];
 
+  const toggleVoiceInput = () => {
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast('Voice input is not supported in this browser.', 'warn');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const transcript = ev.results[0]?.[0]?.transcript?.trim();
+      setListening(false);
+      if (transcript) {
+        sendMessage(transcript);
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  };
+
   return (
     <div className="max-w-4xl space-y-5">
-      <div>
-        <p className="text-xs font-bold text-[#6F53C4]">Calm Safety Companion</p>
-        <h1 className="font-display text-3xl font-bold text-[#493B59] mt-0.5">AI Safety Assistant</h1>
-        <p className="text-sm text-[#6E5F7E] mt-1">
-          Powered by server-side Gemini AI for calm emergency guidance and app help. Never claims alerts were sent on your behalf.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-[#6F53C4]">Calm Safety Companion</p>
+          <h1 className="font-display text-3xl font-bold text-[#493B59] mt-0.5">AI Safety Assistant</h1>
+          <p className="text-sm text-[#6E5F7E] mt-1">
+            Powered by server-side Gemini AI for calm emergency guidance and app help. Never claims alerts were sent on your behalf.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setAutoSpeakReplies((v) => {
+              if (v) stopBotSpeech();
+              return !v;
+            });
+          }}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs font-bold cursor-pointer ${
+            autoSpeakReplies
+              ? 'bg-[#6F53C4] border-[#6F53C4] text-white'
+              : 'bg-white border-[#EFE4EE] text-[#493B59]'
+          }`}
+        >
+          {autoSpeakReplies ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          {autoSpeakReplies ? 'Voice Replies: ON' : 'Voice Replies: OFF'}
+        </button>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -297,13 +404,23 @@ export const AiAssistantScreen: React.FC = () => {
           {messages.map((m, idx) => (
             <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[85%] rounded-[22px] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm ${
+                className={`max-w-[85%] rounded-[22px] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm space-y-1.5 ${
                   m.role === 'user'
                     ? 'bg-gradient-to-br from-[#C986D6] via-[#8B68E0] to-[#6D89E8] text-white'
                     : 'bg-white/95 text-[#493B59] border border-white'
                 }`}
               >
-                {m.text}
+                <p>{m.text}</p>
+                {m.role === 'assistant' && (
+                  <button
+                    type="button"
+                    onClick={() => speakBotReply(m.text)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6F53C4] hover:underline cursor-pointer"
+                  >
+                    <Volume2 className="w-3 h-3" />
+                    Listen
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -322,10 +439,22 @@ export const AiAssistantScreen: React.FC = () => {
             sendMessage();
           }}
         >
+          <button
+            type="button"
+            onClick={toggleVoiceInput}
+            aria-label={listening ? 'Stop voice input' : 'Speak to AI Assistant'}
+            className={`inline-flex items-center justify-center w-10 h-10 rounded-full border cursor-pointer shrink-0 transition-colors ${
+              listening
+                ? 'pastel-btn-sos border-transparent'
+                : 'bg-[#FAF7FC] border-[#DFD2FA] text-[#5B41A8] hover:bg-[#F3EEFF]'
+            }`}
+          >
+            {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask for safety advice or help using SafeCircle..."
+            placeholder={listening ? 'Listening… speak your question' : 'Ask for safety advice or tap mic to speak...'}
             className="flex-1 pastel-input rounded-full px-4 py-2.5 text-sm"
           />
           <button
