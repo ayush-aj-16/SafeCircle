@@ -120,13 +120,65 @@ html.dark .text-\[\#8A7B99\] {
 }
 
 html.dark .bg-white,
+html.dark .bg-white\/80,
+html.dark .bg-white\/88,
 html.dark .bg-white\/90,
 html.dark .bg-white\/95,
-html.dark .bg-white\/88,
-html.dark .bg-\[\#FAF7FC\],
-html.dark .bg-\[\#FFFCFE\] {
-  background-color: #221c33 !important;
-  border-color: rgba(139, 114, 194, 0.28) !important;
+html.dark [class*="bg-[#F"],
+html.dark [class*="bg-[#E"],
+html.dark [class*="from-[#F"],
+html.dark [class*="from-[#E"] {
+  background-color: #211b31 !important;
+  background-image: none !important;
+  border-color: rgba(139, 114, 194, 0.3) !important;
+}
+
+html.dark .pastel-btn-primary {
+  background: linear-gradient(135deg, #c986d6 0%, #8b68e0 52%, #6d89e8 100%) !important;
+  color: #ffffff !important;
+}
+
+html.dark .pastel-btn-mint {
+  background: linear-gradient(135deg, #4cc797 0%, #3aa39b 58%, #4798c9 100%) !important;
+  color: #ffffff !important;
+}
+
+html.dark .pastel-btn-sos {
+  background: linear-gradient(145deg, #ff6b6b 0%, #e63946 50%, #c92a38 100%) !important;
+  color: #ffffff !important;
+}
+
+html.dark .text-\[\#1E5C41\],
+html.dark .text-\[\#287D58\],
+html.dark .text-\[\#2D8A64\],
+html.dark .text-\[\#2B6E4E\] {
+  color: #7ee2b8 !important;
+}
+
+html.dark .text-\[\#5B41A8\],
+html.dark .text-\[\#523996\],
+html.dark .text-\[\#6F53C4\],
+html.dark .text-\[\#7456C9\],
+html.dark .text-\[\#4B358C\] {
+  color: #cbb5ff !important;
+}
+
+html.dark .text-\[\#6B4B16\],
+html.dark .text-\[\#9E6716\],
+html.dark .text-\[\#C2781A\] {
+  color: #ffd085 !important;
+}
+
+html.dark .text-\[\#9C3325\],
+html.dark .text-\[\#7D271E\],
+html.dark .text-\[\#C83752\],
+html.dark .text-\[\#A8273E\],
+html.dark .text-\[\#B82C46\] {
+  color: #ff9aa8 !important;
+}
+
+html.dark .text-\[\#2F64BA\] {
+  color: #9ac6ff !important;
 }
 
 @layer base {
