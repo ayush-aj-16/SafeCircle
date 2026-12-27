@@ -22,6 +22,8 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { sendPasswordResetEmail, updateProfile as updateFirebaseAuthProfile } from 'firebase/auth';
+import { auth } from '../firebase.js';
 import { useApp } from '../context/AppContext';
 import { triggerHaptic } from '../lib/haptics';
 import { EmergencyQrModal, EmergencyQrScanView } from '../components/EmergencyQrModal';
@@ -563,6 +565,12 @@ export const UserProfileScreen: React.FC = () => {
     hapticsEnabled,
     hapticsSupported,
     toggleHaptics,
+    language,
+    setLanguage,
+    theme,
+    toggleTheme,
+    simpleMode,
+    toggleSimpleMode,
     showToast,
   } = useApp();
   const [name, setName] = useState(profile.displayName);
@@ -571,10 +579,36 @@ export const UserProfileScreen: React.FC = () => {
   const [safeWord, setSafeWord] = useState(profile.safeWord);
   const [bloodGroup, setBloodGroup] = useState(profile.bloodGroup);
   const [medicalNotes, setMedicalNotes] = useState(profile.medicalNotes);
+  const [escalationMinutes, setEscalationMinutes] = useState(profile.escalationMinutes);
+  const [customAvatar, setCustomAvatar] = useState<string>(() => {
+    try {
+      return localStorage.getItem('safecircle_custom_avatar_v1') || MEDIA_ASSETS.userAvatar;
+    } catch {
+      return MEDIA_ASSETS.userAvatar;
+    }
+  });
   const [fakeCaller, setFakeCaller] = useState('Mom');
   const [fakeDelay, setFakeDelay] = useState(5);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrPreviewScan, setQrPreviewScan] = useState(false);
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        setCustomAvatar(reader.result);
+        try {
+          localStorage.setItem('safecircle_custom_avatar_v1', reader.result);
+        } catch {
+          // ignore storage quota
+        }
+        showToast('Profile photo updated.', 'success');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const primaryContact = [...contacts].sort((a, b) => a.priority - b.priority)[0];
   const qrPayload = {
@@ -596,7 +630,7 @@ export const UserProfileScreen: React.FC = () => {
         <div className="flex items-center gap-4">
           <div className="p-1 rounded-[26px] bg-gradient-to-br from-white via-[#FDE8F2] to-[#E1F7EB] shadow-md">
             <img
-              src={MEDIA_ASSETS.userAvatar}
+              src={customAvatar}
               alt={profile.displayName}
               referrerPolicy="no-referrer"
               className="w-20 h-20 rounded-[22px] object-cover"
@@ -607,6 +641,29 @@ export const UserProfileScreen: React.FC = () => {
             <p className="text-xs font-semibold text-[#6E5F7E] mt-0.5">
               {profile.email} · {profile.role} · {firebaseUser ? 'Firebase Authenticated' : 'Demo Profile'}
             </p>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <label className="px-3 py-1 rounded-full bg-white border border-[#EFE4EE] text-[11px] font-bold text-[#5B41A8] cursor-pointer hover:bg-[#F5EFFF]">
+                Change Photo
+                <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+              </label>
+              {customAvatar !== MEDIA_ASSETS.userAvatar && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomAvatar(MEDIA_ASSETS.userAvatar);
+                    try {
+                      localStorage.removeItem('safecircle_custom_avatar_v1');
+                    } catch {
+                      // ignore
+                    }
+                    showToast('Reset to default avatar.', 'info');
+                  }}
+                  className="text-[11px] font-bold text-[#6E5F7E] hover:underline cursor-pointer"
+                >
+                  Reset Photo
+                </button>
+              )}
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -640,9 +697,20 @@ export const UserProfileScreen: React.FC = () => {
 
       <form
         className="pastel-card p-6 space-y-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          updateProfile({ displayName: name, phone, homeAddress, safeWord, bloodGroup, medicalNotes });
+          await updateProfile({
+            displayName: name,
+            phone,
+            homeAddress,
+            safeWord,
+            bloodGroup,
+            medicalNotes,
+            escalationMinutes,
+          });
+          if (auth.currentUser && name.trim()) {
+            await updateFirebaseAuthProfile(auth.currentUser, { displayName: name.trim() }).catch(() => undefined);
+          }
         }}
       >
         <h2 className="font-display text-lg font-semibold text-[#493B59]">Emergency Profile & Preferences</h2>
@@ -770,6 +838,120 @@ export const UserProfileScreen: React.FC = () => {
             className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FAF7FC] cursor-pointer"
           >
             Call Now (0s)
+          </button>
+        </div>
+      </div>
+
+      {/* Account & App Customization */}
+      <div className="pastel-card p-6 space-y-4">
+        <h2 className="font-display text-base font-semibold text-[#493B59]">
+          Account &amp; App Customization
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-[#493B59]">App Language</p>
+              <p className="text-[#6E5F7E]">English / हिंदी</p>
+            </div>
+            <div className="inline-flex rounded-full bg-white border border-[#EFE4EE] p-0.5 font-bold">
+              <button
+                type="button"
+                onClick={() => setLanguage('en')}
+                className={`px-3 py-1 rounded-full cursor-pointer ${language === 'en' ? 'bg-[#6F53C4] text-white' : 'text-[#6E5F7E]'}`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('hi')}
+                className={`px-3 py-1 rounded-full cursor-pointer ${language === 'hi' ? 'bg-[#6F53C4] text-white' : 'text-[#6E5F7E]'}`}
+              >
+                हिं
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-[#493B59]">Appearance</p>
+              <p className="text-[#6E5F7E]">Current: {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="px-4 py-1.5 rounded-full bg-white border border-[#EFE4EE] font-bold text-[#493B59] cursor-pointer"
+            >
+              Switch to {theme === 'dark' ? 'Light' : 'Dark'}
+            </button>
+          </div>
+
+          <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-[#493B59]">Simple Mode (Minimal View)</p>
+              <p className="text-[#6E5F7E]">Large buttons for older women</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={simpleMode}
+              onChange={toggleSimpleMode}
+              className="h-4 w-4 accent-[#6F53C4] cursor-pointer"
+            />
+          </div>
+
+          <div className="rounded-2xl bg-[#FAF7FC] border border-[#EFE4EE] p-4 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold text-[#493B59]">Check-In Escalation (min)</p>
+              <p className="text-[#6E5F7E]">Missed check-in timeout</p>
+            </div>
+            <select
+              value={escalationMinutes}
+              onChange={(e) => {
+                const mins = Number(e.target.value);
+                setEscalationMinutes(mins);
+                updateProfile({ escalationMinutes: mins });
+              }}
+              className="pastel-input px-3 py-1.5 font-bold"
+            >
+              {[5, 10, 15, 30].map((m) => (
+                <option key={m} value={m}>{m} min</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Account Security & Password Management */}
+      <div className="pastel-card p-6 space-y-3">
+        <h2 className="font-display text-base font-semibold text-[#493B59]">
+          Account Security &amp; Session
+        </h2>
+        <p className="text-xs text-[#6E5F7E]">
+          Account ID: <span className="font-mono">{firebaseUser?.uid || profile.uid}</span> · Email:{' '}
+          <span className="font-semibold">{firebaseUser?.email || profile.email}</span>
+        </p>
+        <div className="flex flex-wrap gap-2.5">
+          {firebaseUser?.email && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await sendPasswordResetEmail(auth, firebaseUser.email!);
+                  showToast(`Password reset email sent to ${firebaseUser.email}.`, 'success');
+                } catch {
+                  showToast('Password reset is only available for Email/Password accounts.', 'info');
+                }
+              }}
+              className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#5B41A8] hover:bg-[#F5EFFF] cursor-pointer"
+            >
+              Send Password Reset Email
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setScreen('privacy')}
+            className="px-4 py-2 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FAF7FC] cursor-pointer"
+          >
+            Privacy &amp; Permissions
           </button>
         </div>
       </div>
