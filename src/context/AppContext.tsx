@@ -15,6 +15,7 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -63,6 +64,7 @@ import {
 } from '../lib/shakeEngine';
 import type {
   AdminUserDirectoryRow,
+  AppFeedbackItem,
   CampusIncidentItem,
   ContactEscalationState,
   EmergencyAlertItem,
@@ -197,6 +199,11 @@ interface AppContextValue {
   contacts: TrustedContactItem[];
   addContact: (c: Omit<TrustedContactItem, 'id' | 'ownerId'>) => Promise<void>;
   removeContact: (id: string) => Promise<void>;
+  appFeedback: AppFeedbackItem[];
+  submitAppFeedback: (
+    input: Omit<AppFeedbackItem, 'id' | 'ownerId' | 'authorName' | 'createdAtIso'>,
+  ) => Promise<void>;
+  removeAppFeedback: (id: string) => Promise<void>;
 
   activeJourney: JourneyItem | null;
   journeyPrefill: {
@@ -553,6 +560,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed as ParentMessageItem[];
+      }
+    } catch {
+      // ignore invalid cache
+    }
+    return [];
+  });
+  const [appFeedback, setAppFeedback] = useState<AppFeedbackItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('safecircle_app_feedback_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as AppFeedbackItem[];
       }
     } catch {
       // ignore invalid cache
@@ -1463,6 +1482,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               }),
             );
           }
+
+          try {
+            const feedbackSnap = await getDocs(
+              query(collection(db, 'app_feedback'), orderBy('createdAt', 'desc'), limit(40)),
+            );
+            if (!feedbackSnap.empty) {
+              const cloudFeedback: AppFeedbackItem[] = feedbackSnap.docs.map((x) => {
+                const raw = x.data();
+                return {
+                  id: x.id,
+                  ownerId: String(raw.ownerId || ''),
+                  authorName: String(raw.authorName || 'SafeCircle Member'),
+                  kind: raw.kind === 'complaint' ? 'complaint' : 'feedback',
+                  category: raw.category || 'other',
+                  rating: typeof raw.rating === 'number' ? raw.rating : 5,
+                  subject: String(raw.subject || ''),
+                  message: String(raw.message || ''),
+                  createdAtIso: raw.createdAt?.toDate?.()?.toISOString?.() || new Date().toISOString(),
+                };
+              });
+              setAppFeedback(cloudFeedback);
+              try {
+                localStorage.setItem('safecircle_app_feedback_v1', JSON.stringify(cloudFeedback));
+              } catch {
+                // ignore storage quota
+              }
+            }
+          } catch {
+            // Keep localStorage feedback cache if app_feedback rules are not yet deployed
+          }
         } catch (err) {
           logFirestoreError(err, OperationType.GET, `users/${user.uid} (profile and initial sync)`);
           setContacts(loadLocalContacts(user.uid));
@@ -1907,6 +1956,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Trusted contact removed.', 'info');
     },
     [firebaseUser, profile.uid, isOnline, showToast],
+  );
+
+  const submitAppFeedback = useCallback(
+    async (input: Omit<AppFeedbackItem, 'id' | 'ownerId' | 'authorName' | 'createdAtIso'>) => {
+      const ownerUid = firebaseUser?.uid || profile.uid || 'guest';
+      const authorName = (profile.displayName || firebaseUser?.displayName || 'SafeCircle Member').slice(0, 120);
+      const tempId = `fb-${Date.now()}`;
+      const entry: AppFeedbackItem = {
+        ...input,
+        id: tempId,
+        ownerId: ownerUid,
+        authorName,
+        createdAtIso: new Date().toISOString(),
+      };
+      setAppFeedback((prev) => {
+        const next = [entry, ...prev].slice(0, 40);
+        try {
+          localStorage.setItem('safecircle_app_feedback_v1', JSON.stringify(next));
+        } catch {
+          // ignore storage quota
+        }
+        return next;
+      });
+      if (firebaseUser && isOnline) {
+        try {
+          const ref = await addDoc(collection(db, 'app_feedback'), {
+            ownerId: firebaseUser.uid,
+            authorName,
+            kind: input.kind,
+            category: input.category,
+            rating: input.rating,
+            subject: input.subject.slice(0, 120),
+            message: input.message.slice(0, 1000),
+            createdAt: serverTimestamp(),
+          });
+          setAppFeedback((prev) => {
+            const next = prev.map((x) => (x.id === tempId ? { ...x, id: ref.id } : x));
+            try {
+              localStorage.setItem('safecircle_app_feedback_v1', JSON.stringify(next));
+            } catch {
+              // ignore storage quota
+            }
+            return next;
+          });
+        } catch (err) {
+          logFirestoreError(err, OperationType.CREATE, 'app_feedback');
+        }
+      }
+      showToast(
+        input.kind === 'complaint'
+          ? 'Your app complaint has been posted publicly.'
+          : 'Thank you! Your feedback is now visible to all users.',
+        'success',
+      );
+    },
+    [firebaseUser, profile.uid, profile.displayName, isOnline, showToast],
+  );
+
+  const removeAppFeedback = useCallback(
+    async (id: string) => {
+      setAppFeedback((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        try {
+          localStorage.setItem('safecircle_app_feedback_v1', JSON.stringify(next));
+        } catch {
+          // ignore storage quota
+        }
+        return next;
+      });
+      if (firebaseUser && isOnline && !id.startsWith('fb-')) {
+        try {
+          await deleteDoc(doc(db, 'app_feedback', id));
+        } catch (err) {
+          logFirestoreError(err, OperationType.DELETE, `app_feedback/${id}`);
+        }
+      }
+      showToast('Feedback entry removed.', 'info');
+    },
+    [firebaseUser, isOnline, showToast],
   );
 
   const dispatchEmergencyNow = useCallback(
@@ -3546,6 +3674,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     contacts,
     addContact,
     removeContact,
+    appFeedback,
+    submitAppFeedback,
+    removeAppFeedback,
     activeJourney,
     journeyPrefill,
     setJourneyPrefill,

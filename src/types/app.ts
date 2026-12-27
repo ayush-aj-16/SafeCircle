@@ -314,3 +314,16 @@ export interface ContactEscalationState {
   remainingSeconds: number;
 }
 
+export interface AppFeedbackItem {
+  id: string;
+  ownerId: string;
+  authorName: string;
+  kind: 'feedback' | 'complaint';
+  category: 'safety_feature' | 'bug' | 'ui_ux' | 'performance' | 'other';
+  rating: number;
+  subject: string;
+  message: string;
+  createdAtIso: string;
+}
+
+

@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Lock,
   MapPin,
+  MessageSquarePlus,
   Mic,
   MicOff,
   PhoneCall,
@@ -16,6 +17,7 @@ import {
   Send,
   Share2,
   Shield,
+  Star,
   Trash2,
   Volume2,
   VolumeX,
@@ -972,7 +974,23 @@ export const UserProfileScreen: React.FC = () => {
 };
 
 export const PrivacySettingsScreen: React.FC = () => {
-  const { profile, updateProfile, simpleMode, toggleSimpleMode } = useApp();
+  const {
+    profile,
+    updateProfile,
+    simpleMode,
+    toggleSimpleMode,
+    appFeedback,
+    submitAppFeedback,
+    removeAppFeedback,
+    firebaseUser,
+  } = useApp();
+  const [fbKind, setFbKind] = useState<'feedback' | 'complaint'>('feedback');
+  const [fbCategory, setFbCategory] = useState<'safety_feature' | 'bug' | 'ui_ux' | 'performance' | 'other'>('safety_feature');
+  const [fbRating, setFbRating] = useState(5);
+  const [fbSubject, setFbSubject] = useState('');
+  const [fbMessage, setFbMessage] = useState('');
+  const [fbFilter, setFbFilter] = useState<'all' | 'complaint' | 'feedback'>('all');
+
   const toggles: { key: keyof typeof profile; title: string; desc: string }[] = [
     { key: 'locationConsentGranted', title: 'Foreground GPS Location Consent', desc: 'Required for SafeRoute scoring, SafeSpot distances, and active SOS coordinates.' },
     { key: 'backgroundLocationConsent', title: 'Background Location Consent', desc: 'Used only during active SafeCircle journeys on supported native Android builds.' },
@@ -980,6 +998,16 @@ export const PrivacySettingsScreen: React.FC = () => {
     { key: 'nearbyAlertOptIn', title: 'Receive Anonymized 1 km Nearby Alerts', desc: 'Opt in to receive community distress notices within 1 km without seeing victim identity.' },
     { key: 'shareExactLocationOnlyWithContacts', title: 'Mask Exact Location from Public Network', desc: 'Unverified users see only approximate distance; exact GPS goes only to trusted contacts.' },
   ];
+
+  const currentUid = firebaseUser?.uid || profile.uid;
+  const visibleFeedback = appFeedback.filter((item) => fbFilter === 'all' || item.kind === fbFilter);
+  const categoryLabels: Record<string, string> = {
+    safety_feature: 'Safety Feature',
+    bug: 'Bug / Issue',
+    ui_ux: 'UI / Usability',
+    performance: 'Performance / Offline',
+    other: 'Other',
+  };
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -1019,6 +1047,208 @@ export const PrivacySettingsScreen: React.FC = () => {
           </label>
         ))}
       </div>
+
+      {/* User Feedback & App Complaints (Visible to All) */}
+      <section className="pastel-card p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#493B59] flex items-center gap-2">
+              <MessageSquarePlus className="w-5 h-5 text-[#6F53C4]" />
+              User Feedback &amp; App Complaints
+            </h2>
+            <p className="text-xs text-[#6E5F7E] mt-0.5">
+              Share app feedback or report an app complaint. All posts are visible to every SafeCircle user for transparency.
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-[#F5EFFF] border border-[#DFD2FF] text-[11px] font-bold text-[#5B41A8]">
+            Public · Visible to All ({appFeedback.length})
+          </span>
+        </div>
+
+        <form
+          className="rounded-3xl bg-[#FAF7FC] border border-[#EFE4EE] p-4 space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!fbSubject.trim() || !fbMessage.trim()) return;
+            await submitAppFeedback({
+              kind: fbKind,
+              category: fbCategory,
+              rating: fbRating,
+              subject: fbSubject.trim(),
+              message: fbMessage.trim(),
+            });
+            setFbSubject('');
+            setFbMessage('');
+            setFbRating(5);
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-full bg-white border border-[#EFE4EE] p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setFbKind('feedback')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                  fbKind === 'feedback'
+                    ? 'bg-[#6F53C4] text-white'
+                    : 'text-[#6E5F7E] hover:text-[#493B59]'
+                }`}
+              >
+                General Feedback
+              </button>
+              <button
+                type="button"
+                onClick={() => setFbKind('complaint')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                  fbKind === 'complaint'
+                    ? 'bg-[#E64560] text-white'
+                    : 'text-[#6E5F7E] hover:text-[#493B59]'
+                }`}
+              >
+                App Complaint
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setFbRating(star)}
+                  aria-label={`Rate app ${star} stars`}
+                  className="p-1 cursor-pointer"
+                >
+                  <Star
+                    className={`w-4 h-4 ${
+                      star <= fbRating ? 'text-[#E59819] fill-[#E59819]' : 'text-[#D3C7DD]'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <select
+              value={fbCategory}
+              onChange={(e) =>
+                setFbCategory(e.target.value as 'safety_feature' | 'bug' | 'ui_ux' | 'performance' | 'other')
+              }
+              className="pastel-input px-3 py-2 text-xs"
+            >
+              <option value="safety_feature">Safety Feature</option>
+              <option value="bug">Bug / Crash</option>
+              <option value="ui_ux">UI / Usability</option>
+              <option value="performance">Performance / Offline</option>
+              <option value="other">Other</option>
+            </select>
+            <input
+              required
+              minLength={2}
+              value={fbSubject}
+              onChange={(e) => setFbSubject(e.target.value)}
+              placeholder={fbKind === 'complaint' ? 'Complaint title (e.g. SOS button lag)...' : 'Feedback title...'}
+              className="sm:col-span-2 pastel-input px-3.5 py-2 text-xs"
+            />
+          </div>
+
+          <textarea
+            required
+            minLength={5}
+            rows={3}
+            value={fbMessage}
+            onChange={(e) => setFbMessage(e.target.value)}
+            placeholder={
+              fbKind === 'complaint'
+                ? 'Describe the app issue or complaint so all users and team can see it...'
+                : 'Share what works well or what we should improve...'
+            }
+            className="w-full pastel-input px-3.5 py-2 text-xs resize-none"
+          />
+
+          <button
+            type="submit"
+            className={`w-full py-2.5 rounded-full text-xs font-display font-semibold cursor-pointer ${
+              fbKind === 'complaint' ? 'pastel-btn-sos' : 'pastel-btn-primary'
+            }`}
+          >
+            {fbKind === 'complaint' ? 'Post App Complaint (Visible to All)' : 'Submit Feedback (Visible to All)'}
+          </button>
+        </form>
+
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-[#493B59]">
+              Public Feedback &amp; Complaints Feed
+            </h3>
+            <div className="flex gap-1.5 text-[11px] font-bold">
+              {(['all', 'complaint', 'feedback'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFbFilter(f)}
+                  className={`px-3 py-1 rounded-full border cursor-pointer ${
+                    fbFilter === f
+                      ? 'bg-[#6F53C4] text-white border-[#6F53C4]'
+                      : 'bg-white text-[#6E5F7E] border-[#EFE4EE]'
+                  }`}
+                >
+                  {f === 'all' ? 'All' : f === 'complaint' ? 'Complaints' : 'Feedback'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visibleFeedback.length === 0 ? (
+            <p className="text-xs text-[#6E5F7E] py-3">
+              No public feedback or app complaints posted yet. Be the first to share!
+            </p>
+          ) : (
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              {visibleFeedback.map((item) => (
+                <div key={item.id} className="rounded-2xl border border-[#EFE4EE] bg-white p-4 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          item.kind === 'complaint'
+                            ? 'bg-[#FFDFDA] text-[#9C3325]'
+                            : 'bg-[#E4F5EA] text-[#1E5C41]'
+                        }`}
+                      >
+                        {item.kind === 'complaint' ? 'App Complaint' : 'Feedback'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#FAF7FC] border border-[#EFE4EE] text-[10px] font-semibold text-[#6E5F7E]">
+                        {categoryLabels[item.category] || item.category}
+                      </span>
+                      <p className="text-xs font-bold text-[#493B59]">{item.subject}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#E59819]">
+                        {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
+                      </span>
+                      {item.ownerId === currentUid && (
+                        <button
+                          type="button"
+                          onClick={() => removeAppFeedback(item.id)}
+                          className="p-1 rounded-full text-[#8A7B99] hover:text-[#E64560] cursor-pointer"
+                          aria-label="Delete your feedback"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#6E5F7E] leading-relaxed">{item.message}</p>
+                  <p className="text-[10px] text-[#8A7B99]">
+                    Posted by {item.authorName} · {new Date(item.createdAtIso).toLocaleString()}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       <GuardianAccessManager />
     </div>
   );

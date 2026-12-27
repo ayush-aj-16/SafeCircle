@@ -656,5 +656,23 @@ service cloud.firestore {
         );
       allow delete: if isSignedIn() && isValidId(linkId) && (existing().wardUid == request.auth.uid || isAdmin());
     }
+
+    // 16. app_feedback (user feedback and app complaints visible to all signed-in users)
+    match /app_feedback/{feedbackId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(feedbackId) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'authorName', 'kind', 'category', 'rating', 'subject', 'message', 'createdAt'
+        ]) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 120 &&
+        incoming().kind in ['feedback', 'complaint'] &&
+        incoming().category in ['safety_feature', 'bug', 'ui_ux', 'performance', 'other'] &&
+        incoming().rating is number && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().subject is string && incoming().subject.size() >= 2 && incoming().subject.size() <= 120 &&
+        incoming().message is string && incoming().message.size() >= 5 && incoming().message.size() <= 1000 &&
+        incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && isValidId(feedbackId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
   }
 }
