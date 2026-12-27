@@ -73,3 +73,17 @@ npm run lint     # TypeScript check
 3. **Background Audio & Permissions**: Continuous background microphone monitoring and wake-locks are restricted by Android/iOS OS policies and require native foreground service permissions (see `native/android/SafeCircleForegroundService.kt`).
 4. **Demo Mode Data**: Sample safe spots, unsafe zones, campus tickets, and analytics series shown before live records are populated are clearly labeled as demo reference data.
 5. **Emergency Services**: Always contact local emergency numbers (`112` / `911` / `181`) directly when in immediate danger.
+
+## 📸 Screenshots
+
+### Home Screen
+![SafeCircle Home](Screenshots/homepage.png)
+
+### SOS Emergency Interface
+![SOS Interface](screenshots/afterlogin.png)
+
+### Guardian Dashboard
+![Guardian Dashboard](screenshots/guardian.png)
+
+### fakecall Features
+![Accessibility](screenshots/fakecall.png)
