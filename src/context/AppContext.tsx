@@ -229,7 +229,17 @@ interface AppContextValue {
   dismissEtaSafetyCheck: () => void;
 
   activeAlert: EmergencyAlertItem | null;
-  triggerEmergency: (triggerType: EmergencyAlertItem['triggerType'], opts?: { detectedClass?: string; confidence?: number; notes?: string }) => Promise<void>;
+  sosCountdown: {
+    triggerType: EmergencyAlertItem['triggerType'];
+    remainingSeconds: number;
+    opts?: { detectedClass?: string; confidence?: number; notes?: string; skipCountdown?: boolean };
+  } | null;
+  confirmSosCountdownNow: () => void;
+  cancelSosCountdown: () => void;
+  triggerEmergency: (
+    triggerType: EmergencyAlertItem['triggerType'],
+    opts?: { detectedClass?: string; confidence?: number; notes?: string; skipCountdown?: boolean },
+  ) => Promise<void>;
   cancelEmergencyAsFalsePositive: () => Promise<void>;
   resolveEmergency: () => Promise<void>;
 
@@ -503,6 +513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const lastPromptedJourneyKeyRef = useRef<string | null>(null);
   const autoEscalatedJourneyKeyRef = useRef<string | null>(null);
   const [activeAlert, setActiveAlert] = useState<EmergencyAlertItem | null>(null);
+  const [sosCountdown, setSosCountdown] = useState<AppContextValue['sosCountdown']>(null);
   const [safePlaces, setSafePlaces] = useState<SafePlaceItem[]>(SAMPLE_SAFE_PLACES);
   const [unsafeZones] = useState<UnsafeZoneItem[]>(SAMPLE_UNSAFE_ZONES);
   const [safetyReports, setSafetyReports] = useState<SafetyReportItem[]>(SAMPLE_REPORTS);
@@ -1855,10 +1866,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [firebaseUser, isOnline, showToast],
   );
 
-  const triggerEmergency = useCallback(
+  const dispatchEmergencyNow = useCallback(
     async (
       triggerType: EmergencyAlertItem['triggerType'],
-      opts?: { detectedClass?: string; confidence?: number; notes?: string },
+      opts?: { detectedClass?: string; confidence?: number; notes?: string; skipCountdown?: boolean },
     ) => {
       const deliveryMode: EmergencyAlertItem['deliveryMode'] = isOnline
         ? 'online_cloud'
@@ -1944,6 +1955,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast,
     ],
   );
+
+  const triggerEmergency = useCallback(
+    async (
+      triggerType: EmergencyAlertItem['triggerType'],
+      opts?: { detectedClass?: string; confidence?: number; notes?: string; skipCountdown?: boolean },
+    ) => {
+      if (opts?.skipCountdown) {
+        await dispatchEmergencyNow(triggerType, opts);
+        return;
+      }
+      audioEngine.playCountdownBeep(false);
+      triggerHaptic('warn', hapticsEnabled);
+      setSosCountdown({ triggerType, remainingSeconds: 10, opts });
+    },
+    [dispatchEmergencyNow, hapticsEnabled],
+  );
+
+  const confirmSosCountdownNow = useCallback(() => {
+    setSosCountdown((prev) => {
+      if (!prev) return null;
+      dispatchEmergencyNow(prev.triggerType, prev.opts).catch(() => undefined);
+      return null;
+    });
+  }, [dispatchEmergencyNow]);
+
+  const cancelSosCountdown = useCallback(() => {
+    setSosCountdown(null);
+    showToast('Accidental SOS cancelled before sending.', 'info');
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!sosCountdown) return;
+    const id = window.setInterval(() => {
+      setSosCountdown((prev) => {
+        if (!prev) return null;
+        if (prev.remainingSeconds <= 1) {
+          dispatchEmergencyNow(prev.triggerType, prev.opts).catch(() => undefined);
+          return null;
+        }
+        const nextSec = prev.remainingSeconds - 1;
+        audioEngine.playCountdownBeep(nextSec <= 3);
+        triggerHaptic('tap', hapticsEnabled);
+        return { ...prev, remainingSeconds: nextSec };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [sosCountdown, dispatchEmergencyNow, hapticsEnabled]);
 
   // Voice-activated SOS keyword listener (when turned ON by user)
   useEffect(() => {
@@ -3460,6 +3518,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     openEtaSafetyCheck,
     dismissEtaSafetyCheck,
     activeAlert,
+    sosCountdown,
+    confirmSosCountdownNow,
+    cancelSosCountdown,
     triggerEmergency,
     cancelEmergencyAsFalsePositive,
     resolveEmergency,

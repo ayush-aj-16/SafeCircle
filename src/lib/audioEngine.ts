@@ -321,6 +321,32 @@ class SafeCircleAudioEngine {
     }, 240);
   }
 
+  public playCountdownBeep(urgent = false): void {
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = urgent ? 1100 : 880;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.17);
+      window.setTimeout(() => {
+        ctx.close().catch(() => undefined);
+      }, 240);
+    } catch {
+      // Ignore audio block if autoplay restricted
+    }
+  }
+
   public stopVoiceGuard(): void {
     if (this.monitorTimer !== null) {
       window.clearInterval(this.monitorTimer);

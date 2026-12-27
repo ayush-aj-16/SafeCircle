@@ -140,6 +140,9 @@ const AppShell: React.FC = () => {
     toggleVoiceSos,
     confirmVoiceSosNow,
     cancelVoiceSosPending,
+    sosCountdown,
+    confirmSosCountdownNow,
+    cancelSosCountdown,
     simpleMode,
     signOutUser,
     profile,
@@ -792,6 +795,42 @@ const AppShell: React.FC = () => {
                 type="button"
                 onClick={confirmVoiceSosNow}
                 className="flex-1 py-2.5 rounded-full pastel-btn-sos text-xs font-display font-bold cursor-pointer"
+              >
+                Send SOS Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {sosCountdown && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-[30px] bg-white border-2 border-[#F5B7AC] shadow-2xl p-6 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-[#FFE3DC] text-[#C83752] mx-auto flex items-center justify-center font-mono text-2xl font-bold border-2 border-[#F5B7AC] animate-pulse">
+              {sosCountdown.remainingSeconds}s
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#C83752]">
+                Prevent Accidental SOS · Beep Active
+              </p>
+              <h2 className="font-display text-xl font-bold text-[#493B59]">
+                Sending SOS in {sosCountdown.remainingSeconds} seconds
+              </h2>
+              <p className="text-xs text-[#6E5F7E]">
+                Tap Cancel below if you pressed SOS by mistake.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={cancelSosCountdown}
+                className="flex-1 py-3 rounded-full bg-white border-2 border-[#EFE4EE] text-xs font-bold text-[#493B59] hover:bg-[#FAF7FC] cursor-pointer"
+              >
+                Cancel (Mistake)
+              </button>
+              <button
+                type="button"
+                onClick={confirmSosCountdownNow}
+                className="flex-1 py-3 rounded-full pastel-btn-sos text-xs font-display font-bold cursor-pointer"
               >
                 Send SOS Now
               </button>
