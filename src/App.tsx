@@ -124,6 +124,8 @@ const AppShell: React.FC = () => {
   const {
     screen,
     setScreen,
+    authReady,
+    firebaseUser,
     theme,
     toggleTheme,
     language,
@@ -265,6 +267,16 @@ const AppShell: React.FC = () => {
   };
 
   const isStandalone = screen === 'splash' || screen === 'onboarding' || screen === 'login' || screen === 'register';
+  const isPublicScreen = isStandalone || screen === 'guardian_login' || screen === 'admin_login';
+
+  if (authReady && !firebaseUser && !isPublicScreen) {
+    return (
+      <div className="relative min-h-screen text-[#493B59]">
+        <PastelBackdrop />
+        <LoginScreen />
+      </div>
+    );
+  }
 
   const quotaBanner = quotaExceeded ? (
     <div className="bg-[#FFF1D9] border-b border-[#F5D6A4] text-[#5C4115] px-4 py-2 text-xs text-center sticky top-0 z-50">

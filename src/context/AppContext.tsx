@@ -356,20 +356,7 @@ const DEFAULT_PROFILE: UserProfileData = {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [screen, setScreen] = useState<ScreenId>(() => {
-    if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) {
-      return 'dashboard';
-    }
-    try {
-      const saved = localStorage.getItem('safecircle_active_screen_v1') as ScreenId | null;
-      if (saved && !['splash', 'onboarding', 'login', 'register'].includes(saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore storage error
-    }
-    return 'splash';
-  });
+  const [screen, setScreen] = useState<ScreenId>('splash');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       const saved = localStorage.getItem('safecircle_theme_v1');
@@ -1245,8 +1232,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuthReady(true);
       if (user) {
         setDemoMode(false);
+        let targetScreen: ScreenId = 'dashboard';
+        try {
+          const saved = localStorage.getItem('safecircle_active_screen_v1') as ScreenId | null;
+          if (saved && !['splash', 'onboarding', 'login', 'register'].includes(saved)) {
+            targetScreen = saved;
+          }
+        } catch {
+          // ignore storage error
+        }
         setScreen((prev) =>
-          ['splash', 'onboarding', 'login', 'register'].includes(prev) ? 'dashboard' : prev,
+          ['splash', 'onboarding', 'login', 'register'].includes(prev) ? targetScreen : prev,
         );
         const authDisplayName = user.displayName?.trim();
         const emailHandle = user.email?.split('@')[0]?.trim();
@@ -1346,6 +1342,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             showToast('Signed in, but could not sync profile with Cloud Firestore.', 'warn');
           }
         }
+      } else {
+        setScreen((prev) =>
+          ['splash', 'onboarding', 'login', 'register', 'guardian_login', 'admin_login'].includes(prev)
+            ? prev
+            : 'login',
+        );
       }
     });
     return () => unsub();
@@ -1578,9 +1580,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [voiceAssistEnabled, speakLabel]);
 
   const enterDemoMode = useCallback(() => {
-    setDemoMode(true);
-    setScreen('dashboard');
-    showToast('Entered SafeCircle Demo Mode. Sample safety data is clearly labeled.', 'info');
+    setScreen('login');
+    showToast('Please sign in or create an account to access the dashboard.', 'info');
   }, [showToast]);
 
   const formatAuthError = useCallback((err: unknown): string => {

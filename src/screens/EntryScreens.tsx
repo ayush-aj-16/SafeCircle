@@ -188,10 +188,10 @@ export const OnboardingScreen: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={enterDemoMode}
+                  onClick={() => setScreen('register')}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FFF0F7] via-[#F4ECFF] to-[#E9F3FF] hover:brightness-97 border border-white px-6 py-4 text-base font-bold text-[#523996] shadow-[0_8px_20px_-10px_rgba(116,86,201,0.3)] transition-all cursor-pointer min-h-[54px]"
                 >
-                  {t('exploreDemo')}
+                  {t('createAccount')}
                   <ArrowRight className="w-5 h-5" />
                 </button>
               </div>
@@ -618,13 +618,9 @@ export const LoginScreen: React.FC = () => {
           )}
 
           <div className="pt-4 border-t border-[#EFE4EE] flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={enterDemoMode}
-              className="px-5 py-2.5 rounded-full bg-[#F4EFFB] hover:bg-[#EAE1F7] border border-[#CEBFEA] text-sm font-bold text-[#4B358C] transition-colors cursor-pointer"
-            >
-              Continue in Demo Mode
-            </button>
+            <span className="text-xs font-semibold text-[#6E5F7E]">
+              Sign in or create an account to continue
+            </span>
             <div className="flex items-center gap-3 text-xs font-bold text-[#493B59]">
               <button
                 type="button"
@@ -751,10 +747,10 @@ export const RegisterScreen: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={enterDemoMode}
+                onClick={() => setScreen('login')}
                 className="px-6 py-2.5 rounded-full bg-white border border-[#E9DCE8] text-sm font-semibold text-[#493B59] cursor-pointer"
               >
-                Open Dashboard
+                Back to Sign In
               </button>
             </div>
           </div>
