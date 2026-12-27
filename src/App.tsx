@@ -7,6 +7,7 @@ import {
   Compass,
   FileWarning,
   Home,
+  Info,
   Lock,
   LogOut,
   Map as MapIcon,
@@ -31,6 +32,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { TranslationKey } from './lib/i18n';
 import { FakeCallModal } from './components/FakeCallModal';
+import { AboutAppModal } from './components/AboutAppModal';
 import { EmergencyQrModal, EmergencyQrScanView, parseEmergencyQrFromUrl } from './components/EmergencyQrModal';
 import { EtaSafetyCheckModal } from './components/EtaSafetyCheckModal';
 import { ShakeSosModal } from './components/ShakeSosModal';
@@ -162,6 +164,7 @@ const AppShell: React.FC = () => {
   } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [topQrOpen, setTopQrOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [scannedQrPayload, setScannedQrPayload] = useState(() => parseEmergencyQrFromUrl());
 
   const primaryQrContact = [...contacts].sort((a, b) => a.priority - b.priority)[0];
@@ -435,6 +438,16 @@ const AppShell: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setAboutOpen(true)}
+                aria-label="About SafeCircle App"
+                title="About the app & all features"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/90 border border-[#ECDFF0] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
+              >
+                <Info className="w-3.5 h-3.5 text-[#6F53C4]" />
+                <span className="hidden md:inline">About</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setTopQrOpen(true)}
                 aria-label="Open Emergency ID QR Code"
                 title="Emergency ID QR (address & parent phone if unconscious)"
@@ -653,6 +666,7 @@ const AppShell: React.FC = () => {
           setScannedQrPayload(topQrPayload);
         }}
       />
+      <AboutAppModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
       {voiceSosPending && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-[28px] bg-white border-2 border-[#F5B7AC] shadow-2xl p-6 text-center space-y-4">

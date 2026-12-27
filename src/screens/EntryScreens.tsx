@@ -9,6 +9,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   Lock,
   Mail,
@@ -29,6 +30,7 @@ import {
   PastelIconOrb,
   PastelShieldBrand,
 } from '../components/PastelDecor';
+import { AboutAppModal } from '../components/AboutAppModal';
 
 export const SplashScreen: React.FC = () => {
   return (
@@ -63,6 +65,7 @@ export const SplashScreen: React.FC = () => {
 
 export const OnboardingScreen: React.FC = () => {
   const { setScreen, enterDemoMode, voiceAssistEnabled, toggleVoiceAssist, language, toggleLanguage, t } = useApp();
+  const [aboutOpen, setAboutOpen] = useState(false);
   const pillars = [
     {
       icon: MapPin,
@@ -95,6 +98,14 @@ export const OnboardingScreen: React.FC = () => {
         </div>
 
         <nav className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white/90 border border-white hover:border-[#D8C5FF] text-xs font-bold text-[#493B59] shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Info className="w-3.5 h-3.5 text-[#7456C9]" />
+            About App
+          </button>
           <button
             type="button"
             onClick={toggleLanguage}
@@ -254,6 +265,7 @@ export const OnboardingScreen: React.FC = () => {
           </div>
         </div>
       </main>
+      <AboutAppModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 };
