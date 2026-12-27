@@ -3,6 +3,7 @@ import {
   AlertOctagon,
   BarChart3,
   Battery,
+  Bell,
   Clock,
   Compass,
   FileWarning,
@@ -145,6 +146,8 @@ const AppShell: React.FC = () => {
     quotaExceeded,
     toast,
     clearToast,
+    popupNotifications,
+    dismissPopupNotification,
     fakeCall,
     dismissFakeCall,
     answerFakeCall,
@@ -664,6 +667,45 @@ const AppShell: React.FC = () => {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Global Popup Notifications (for every notification & alert) */}
+      {popupNotifications.length > 0 && (
+        <div
+          aria-live="polite"
+          className="fixed top-16 right-3 sm:right-6 z-50 w-[calc(100%-1.5rem)] sm:w-96 space-y-2.5 pointer-events-none"
+        >
+          {popupNotifications.map((pop) => (
+            <div
+              key={pop.id}
+              className={`pointer-events-auto rounded-2xl border-2 p-3.5 shadow-2xl backdrop-blur-xl flex items-start justify-between gap-3 transition-all ${
+                pop.kind === 'error'
+                  ? 'bg-[#FFE3DC]/95 border-[#F5B7AC] text-[#7D271E]'
+                  : pop.kind === 'warn'
+                    ? 'bg-[#FFF3DC]/95 border-[#F3D5A3] text-[#6B4B16]'
+                    : pop.kind === 'success'
+                      ? 'bg-[#E1F7EB]/95 border-[#8AD1AE] text-[#1E5C41]'
+                      : 'bg-white/95 border-[#D8C5FF] text-[#493B59]'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Bell className="w-4 h-4 mt-0.5 shrink-0" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-display text-xs font-bold truncate">{pop.title}</p>
+                  <p className="text-[11px] leading-snug break-words">{pop.body}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissPopupNotification(pop.id)}
+                aria-label="Dismiss popup notification"
+                className="p-1 rounded-full opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

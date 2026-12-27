@@ -185,6 +185,14 @@ interface AppContextValue {
   toast: { message: string; kind: 'info' | 'success' | 'warn' | 'error' } | null;
   showToast: (message: string, kind?: 'info' | 'success' | 'warn' | 'error') => void;
   clearToast: () => void;
+  popupNotifications: {
+    id: string;
+    title: string;
+    body: string;
+    kind: 'info' | 'success' | 'warn' | 'error';
+    createdAtIso: string;
+  }[];
+  dismissPopupNotification: (id: string) => void;
 
   // Domain records
   contacts: TrustedContactItem[];
@@ -404,6 +412,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authError, setAuthError] = useState<string | null>(null);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [toast, setToast] = useState<AppContextValue['toast']>(null);
+  const [popupNotifications, setPopupNotifications] = useState<AppContextValue['popupNotifications']>([]);
 
   const [profile, setProfile] = useState<UserProfileData>(() => {
     try {
@@ -602,10 +611,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [guardianSessionActive, profile.role],
   );
 
-  const showToast = useCallback((message: string, kind: 'info' | 'success' | 'warn' | 'error' = 'info') => {
-    setToast({ message, kind });
+  const dismissPopupNotification = useCallback((id: string) => {
+    setPopupNotifications((prev) => prev.filter((p) => p.id !== id));
   }, []);
+
+  const pushPopupNotification = useCallback(
+    (title: string, body: string, kind: 'info' | 'success' | 'warn' | 'error' = 'info') => {
+      const id = `pop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const entry = { id, title, body, kind, createdAtIso: new Date().toISOString() };
+      setPopupNotifications((prev) => [entry, ...prev].slice(0, 3));
+      window.setTimeout(() => {
+        setPopupNotifications((prev) => prev.filter((p) => p.id !== id));
+      }, 5500);
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body });
+        } catch {
+          // ignore notification error
+        }
+      }
+    },
+    [],
+  );
+
+  const showToast = useCallback(
+    (message: string, kind: 'info' | 'success' | 'warn' | 'error' = 'info') => {
+      setToast({ message, kind });
+      const titleMap = {
+        info: 'SafeCircle Notice',
+        success: 'SafeCircle Update',
+        warn: 'Safety Alert',
+        error: 'Urgent Warning',
+      };
+      pushPopupNotification(titleMap[kind], message, kind);
+    },
+    [pushPopupNotification],
+  );
   const clearToast = useCallback(() => setToast(null), []);
+
+  // Also trigger a popup notification whenever a new notification item arrives
+  const prevTopNotifIdRef = useRef<string | undefined>(notifications[0]?.id);
+  useEffect(() => {
+    const top = notifications[0];
+    if (top && top.id !== prevTopNotifIdRef.current) {
+      prevTopNotifIdRef.current = top.id;
+      const kind: 'info' | 'success' | 'warn' | 'error' =
+        top.kind === 'nearby_distress' ? 'warn' : 'info';
+      pushPopupNotification(top.title, top.body, kind);
+    }
+  }, [notifications, pushPopupNotification]);
 
   // Auto-dismiss toast after 4.5s
   useEffect(() => {
@@ -3322,6 +3376,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toast,
     showToast,
     clearToast,
+    popupNotifications,
+    dismissPopupNotification,
     contacts,
     addContact,
     removeContact,
