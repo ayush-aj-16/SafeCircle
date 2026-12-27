@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
+import { NetworkStatusBanner } from './components/NetworkStatusBanner.jsx';
 import './index.css';
 
 // Tier 1 Google Maps Platform quota & auth error listener (Demo/GHP key defense)
@@ -19,6 +20,7 @@ console.error = (...args: unknown[]) => {
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
+    <NetworkStatusBanner />
     <App />
   </ErrorBoundary>,
 );
