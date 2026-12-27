@@ -364,15 +364,23 @@ const AppShell: React.FC = () => {
         {/* Main Column */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Airy Pastel Top Bar */}
-          <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 lg:px-8 border-b border-white/90 bg-white/75 backdrop-blur-xl shadow-[0_6px_24px_-16px_rgba(131,102,206,0.18)] flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <header className="sticky top-0 z-30 min-h-14 py-2 px-3 sm:px-6 lg:px-8 border-b border-white/90 bg-white/75 backdrop-blur-xl shadow-[0_6px_24px_-16px_rgba(131,102,206,0.18)] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open menu"
+                className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/90 border border-[#ECDFF0] text-[#493B59] cursor-pointer shrink-0"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => navigate('dashboard')}
                 className="lg:hidden flex items-center gap-2 cursor-pointer shrink-0"
               >
                 <PastelShieldBrand size="sm" src={MEDIA_ASSETS.splashShield} />
-                <span className="font-display font-bold text-base text-[#493B59] whitespace-nowrap">
+                <span className="font-display font-bold text-sm sm:text-base text-[#493B59] whitespace-nowrap">
                   SafeCircle
                 </span>
               </button>
@@ -381,7 +389,7 @@ const AppShell: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={toggleLanguage}
@@ -451,10 +459,10 @@ const AppShell: React.FC = () => {
                 onClick={() => setTopQrOpen(true)}
                 aria-label="Open Emergency ID QR Code"
                 title="Emergency ID QR (address & parent phone if unconscious)"
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/95 border border-[#D8C5FF] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-white/95 border border-[#D8C5FF] text-xs font-bold text-[#493B59] hover:bg-[#F5EFFF] shadow-sm transition-colors cursor-pointer shrink-0"
               >
                 <QrCode className="w-4 h-4 text-[#6F53C4]" />
-                <span>Emergency QR</span>
+                <span className="hidden sm:inline">Emergency QR</span>
               </button>
               <button
                 type="button"
@@ -587,6 +595,52 @@ const AppShell: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  navigate('login');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#F3ECFF] to-[#FDE8F2] border border-white text-xs font-bold text-[#523996] cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5" />
+                {t('switchRole')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  signOutUser();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-white border border-[#ECDFF0] text-xs font-bold text-[#493B59] cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5 text-[#7456C9]" />
+                {t('logOut')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setAboutOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-white border border-[#ECDFF0] text-xs font-bold text-[#493B59] cursor-pointer"
+              >
+                <Info className="w-3.5 h-3.5 text-[#6F53C4]" />
+                About App
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setTopQrOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-white border border-[#D8C5FF] text-xs font-bold text-[#493B59] cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#6F53C4]" />
+                Emergency QR
+              </button>
+            </div>
             {NAV_GROUPS.map((group) => (
               <div key={group.label} className="space-y-1">
                 <p className="text-[11px] font-bold text-[#8A7B99] px-2 mb-1.5">{group.label}</p>
@@ -605,7 +659,7 @@ const AppShell: React.FC = () => {
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
+                      <span>{t(`nav_${item.id}` as TranslationKey) || item.label}</span>
                     </button>
                   );
                 })}
