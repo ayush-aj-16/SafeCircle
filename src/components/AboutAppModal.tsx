@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertOctagon,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -12,6 +13,7 @@ import {
   PhoneCall,
   QrCode,
   ShieldCheck,
+  Video,
   Volume2,
   VolumeX,
   X,
@@ -32,77 +34,101 @@ const GUIDE_ITEMS: GuideItem[] = [
   {
     icon: AlertOctagon,
     image: MEDIA_ASSETS.splashShield,
-    enTitle: '1. Tap Red SOS for Help',
-    hiTitle: '1. मदद के लिए लाल SOS दबाएं',
-    enSteps: 'Tap the big red SOS button. Your camera, mic, flash (in dark), and location turn on automatically and show 3 safe exit paths.',
-    hiSteps: 'बड़ा लाल SOS बटन दबाएं। कैमरा, माइक, अंधेरे में फ्लैश और लोकेशन अपने आप चालू हो जाते हैं और 3 सुरक्षित रास्ते दिखते हैं।',
+    enTitle: '1. Emergency SOS, Live Camera & Exit Routes',
+    hiTitle: '1. आपातकालीन SOS, लाइव कैमरा और सुरक्षित रास्ते',
+    enSteps:
+      'Tap the red SOS button anytime you feel unsafe. Front & rear cameras, microphone, and auto-flash in dark areas start automatically, GPS & timestamp are logged, and the 3 safest nearby exit routes are shown.',
+    hiSteps:
+      'असुरक्षित महसूस होने पर लाल SOS बटन दबाएं। आगे-पीछे का कैमरा, माइक और अंधेरे में ऑटो-फ्लैश चालू हो जाता है, लोकेशन व समय सेव होता है, और पास के 3 सबसे सुरक्षित रास्ते दिखते हैं।',
   },
   {
     icon: Mic,
     image: MEDIA_ASSETS.voiceGuardConcept,
-    enTitle: '2. Say "Help" or Shake Phone',
-    hiTitle: '2. "Help" बोलें या फोन हिलाएं',
-    enSteps: 'Turn on Voice SOS and say "Help" or "Bachao". Or enable Shake-to-SOS to send help just by shaking your phone.',
-    hiSteps: 'Voice SOS चालू करें और "Help" या "बचाओ" बोलें। या Shake-to-SOS से सिर्फ फोन हिलाकर मदद भेजें।',
+    enTitle: '2. Voice SOS, VoiceGuard AI & Shake-to-SOS',
+    hiTitle: '2. आवाज़ SOS, वॉइसगार्ड AI और शेक-टू-SOS',
+    enSteps:
+      'Turn on Voice SOS and say "Help", "SOS", or "Bachao" (with a 5-second voice/tap confirmation). Enable Shake-to-SOS to trigger help by shaking your phone, or use VoiceGuard acoustic monitoring on-device.',
+    hiSteps:
+      'Voice SOS चालू करके "Help", "SOS" या "बचाओ" बोलें (5 सेकंड की पुष्टि के साथ)। फोन हिलाकर मदद भेजने के लिए Shake-to-SOS और ध्वनि पहचान के लिए VoiceGuard AI का उपयोग करें।',
   },
   {
     icon: Navigation,
     image: MEDIA_ASSETS.onboardingJourney,
-    enTitle: '3. Pick Safe Road & Check In',
-    hiTitle: '3. सुरक्षित रास्ता चुनें',
-    enSteps: 'SafeRoute shows well-lit roads with good mobile network. When your trip ends, tap "Yes, I Reached Safely".',
-    hiSteps: 'SafeRoute पर रोशनी और अच्छे नेटवर्क वाला रास्ता चुनें। पहुँचने के बाद "हाँ, मैं सुरक्षित पहुँच गई" दबाएं।',
+    enTitle: '3. SafeRoute Network Comparison & SafeCircle Check-In',
+    hiTitle: '3. सेफरूट नेटवर्क तुलना और सुरक्षित यात्रा चेक-इन',
+    enSteps:
+      'Compare routes by safety score, lighting, destination ETA, and mobile network ahead (Online, Available, or Offline). Track your live journey with SafeCircle and confirm "Yes, I Reached Safely" when arriving.',
+    hiSteps:
+      'रास्ते की रोशनी, अनुमानित समय और आगे नेटवर्क (Online / Available / Offline) की तुलना करें। SafeCircle से लाइव यात्रा साझा करें और पहुँचने पर "हाँ, मैं सुरक्षित पहुँच गई" दबाएं।',
   },
   {
     icon: Hospital,
     image: MEDIA_ASSETS.campusWalkway,
-    enTitle: '4. Find Hospital, Medical, Toilet & Police',
-    hiTitle: '4. पास का अस्पताल, मेडिकल, शौचालय और पुलिस',
-    enSteps: 'See the closest Hospital, Medical store, Public Toilet, and Police Station on Home or SafeSpot and tap to call or open Maps.',
-    hiSteps: 'होम स्क्रीन पर सबसे पास का अस्पताल, मेडिकल, पब्लिक टॉयलेट और पुलिस स्टेशन देखें और एक टैप में कॉल या मैप खोलें।',
+    enTitle: '4. Nearby Hospital, Medical, Washroom & Police',
+    hiTitle: '4. नज़दीकी अस्पताल, मेडिकल, शौचालय और पुलिस',
+    enSteps:
+      'View the closest Hospital, Medical/Pharmacy, Public Toilet/Washroom, and Police Station from your GPS coordinates with distance, one-tap Call buttons, and Google Maps walking/driving directions.',
+    hiSteps:
+      'अपने स्थान से सबसे पास का अस्पताल, मेडिकल स्टोर, पब्लिक टॉयलेट और पुलिस स्टेशन दूरी के साथ देखें, और एक टैप में कॉल या मैप रास्ता खोलें।',
   },
   {
     icon: MessageCircle,
     image: MEDIA_ASSETS.heroCommute,
-    enTitle: '5. Chat or Send Voice to Parents',
-    hiTitle: '5. माता-पिता से चैट या रिकॉर्ड आवाज़ भेजें',
-    enSteps: 'Chat with parents, send the red "I don’t feel safe" button, or record your own voice. If person #1 misses it, it goes to person #2.',
-    hiSteps: 'माता-पिता से चैट करें, लाल ज़रूरी संदेश दबाएं, या अपनी आवाज़ रिकॉर्ड करके भेजें। पहला व्यक्ति न देखे तो दूसरा व्यक्ति अलर्ट पाता है।',
+    enTitle: '5. Parent Chat, Recorded Audio & Priority Escalation',
+    hiTitle: '5. माता-पिता से चैट, रिकॉर्ड आवाज़ और प्राथमिकता अलर्ट',
+    enSteps:
+      'Chat with parents with read receipts and deletable history. Send the preloaded "I don’t feel safe" message or your own pre-recorded voice note—if contact #1 does not accept, it automatically escalates to contact #2. Auto-alerts also send at <10% battery, location loss, or 12h inactivity.',
+    hiSteps:
+      'माता-पिता से चैट करें और रीड स्टेटस देखें। "I don’t feel safe" या रिकॉर्ड की गई आवाज़ भेजें—अगर पहला व्यक्ति न देखे तो दूसरा व्यक्ति अलर्ट पाता है। बैटरी 10% से कम होने, लोकेशन बंद होने या 12 घंटे निष्क्रिय रहने पर भी अलर्ट जाता है।',
+  },
+  {
+    icon: Camera,
+    image: MEDIA_ASSETS.onboardingJourney,
+    enTitle: '6. Share Cab / Vehicle Photo & Number Plate',
+    hiTitle: '6. कैब / वाहन फोटो और नंबर प्लेट साझा करें',
+    enSteps:
+      'When travelling by cab, auto, or bus, enter the vehicle number plate or upload/take a photo in SafeCircle Journey or Dashboard Chat to send directly to your parents with your live GPS.',
+    hiSteps:
+      'कैब, ऑटो या बस से सफर करते समय गाड़ी का नंबर प्लेट या फोटो सीधे अपने माता-पिता को लाइव लोकेशन के साथ भेजें।',
   },
   {
     icon: PhoneCall,
     image: MEDIA_ASSETS.userAvatar,
-    enTitle: '6. Fake Call & Ambulance (108)',
-    hiTitle: '6. नकली कॉल और एम्बुलेंस (108)',
-    enSteps: 'Tap Fake Call to make your phone ring and speak so you can walk away safely. Tap Ambulance (108) for medical help.',
-    hiSteps: 'किसी भी जगह से सुरक्षित निकलने के लिए Fake Call दबाएं—फोन असली कॉल की तरह बजेगा। मेडिकल मदद के लिए 108 दबाएं।',
+    enTitle: '7. Fake Call, Ambulance (108) & Harassment Portal',
+    hiTitle: '7. नकली कॉल, एम्बुलेंस (108) और उत्पीड़न शिकायत',
+    enSteps:
+      'Trigger a realistic Fake Incoming Call with spoken voice lines to exit uncomfortable situations. Tap Ambulance (108/102) for medical emergencies, or file an anonymous harassment/cybercrime complaint directly on cybercrime.gov.in.',
+    hiSteps:
+      'असहज स्थिति से निकलने के लिए आवाज़ वाली Fake Call बजाएं। मेडिकल मदद के लिए 108/102 दबाएं, या cybercrime.gov.in पर गुमनाम उत्पीड़न शिकायत दर्ज करें।',
   },
   {
     icon: QrCode,
     image: MEDIA_ASSETS.splashShield,
-    enTitle: '7. Works Offline & Emergency QR',
-    hiTitle: '7. बिना इंटरनेट SOS और इमरजेंसी QR',
-    enSteps: 'Without internet, SOS saves in Offline Queue and syncs later. Anyone can scan your Emergency QR if you are unconscious.',
-    hiSteps: 'इंटरनेट न होने पर भी SOS सेव रहता है। बेहोशी में कोई भी आपका Emergency QR स्कैन करके घर का पता और नंबर देख सकता है।',
+    enTitle: '8. Offline SOS Queue & Emergency ID QR',
+    hiTitle: '8. ऑफ़लाइन SOS कतार और इमरजेंसी QR कार्ड',
+    enSteps:
+      'Without internet, SOS alerts queue locally with an SMS draft and auto-sync when online. Anyone can scan your Emergency ID QR code to see your address, parent phone, blood group, and medical notes if you are unconscious.',
+    hiSteps:
+      'इंटरनेट न होने पर SOS ऑफ़लाइन सेव होकर SMS ड्राफ्ट बनाता है और नेटवर्क आते ही सिंक हो जाता है। बेहोशी में कोई भी आपका Emergency QR स्कैन करके पता, ब्लड ग्रुप और नंबर देख सकता है।',
   },
   {
     icon: Compass,
     image: MEDIA_ASSETS.voiceGuardConcept,
-    enTitle: '8. Voice Assist & Simple Mode',
-    hiTitle: '8. आवाज़ सहायता और सरल मोड',
-    enSteps: 'Turn on Voice Assist to hear every button name. Turn on Simple Mode in Settings for extra-large, easy buttons.',
-    hiSteps: 'हर बटन का नाम सुनने के लिए Voice Assist चालू करें। बड़े और आसान बटनों के लिए Settings में Simple Mode चालू करें।',
+    enTitle: '9. Voice Assist, Simple Mode, Dark Mode & AI Chatbot',
+    hiTitle: '9. वॉइस असिस्ट, सरल मोड, डार्क मोड और AI चैटबॉट',
+    enSteps:
+      'Turn on Voice Assist to hear button names on touch, Context-Aware Audio Guidance for spoken status, Haptics for vibration, Simple Mode in Settings for large buttons, English/Hindi, Dark Mode, and speak to the AI Safety Assistant.',
+    hiSteps:
+      'छूने पर बटन सुनने के लिए Voice Assist, स्थिति सुनने के लिए Audio Guidance, बड़े बटनों के लिए Simple Mode, हिंदी/अंग्रेज़ी, डार्क मोड और बोलकर AI Safety Assistant चैटबॉट का उपयोग करें।',
   },
 ];
 
 export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { language } = useApp();
   const [guideLang, setGuideLang] = useState<'en' | 'hi'>(language);
+  const [viewMode, setViewMode] = useState<'video' | 'step' | 'all'>('video');
   const [stepIdx, setStepIdx] = useState(0);
-  const [showAll, setShowAll] = useState(false);
-  const [speakingIdx, setSpeakingIdx] = useState<number | 'all' | null>(null);
-
-  if (!open) return null;
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
 
   const stopSpeech = () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -111,7 +137,15 @@ export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = (
     setSpeakingIdx(null);
   };
 
-  const speakText = (text: string, idx: number | 'all') => {
+  useEffect(() => {
+    if (!open) {
+      stopSpeech();
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const speakText = (text: string, idx: number) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (speakingIdx === idx) {
       stopSpeech();
@@ -120,7 +154,7 @@ export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = (
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = guideLang === 'hi' ? 'hi-IN' : 'en-IN';
-    u.rate = 0.95;
+    u.rate = 0.96;
     u.onend = () => setSpeakingIdx(null);
     setSpeakingIdx(idx);
     window.speechSynthesis.speak(u);
@@ -132,19 +166,19 @@ export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const currentBody = guideLang === 'hi' ? current.hiSteps : current.enSteps;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[30px] bg-white border border-[#EFE4EE] shadow-2xl p-5 sm:p-7 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-[30px] bg-white border border-[#EFE4EE] shadow-2xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#F3EEFF] text-[#6F53C4] flex items-center justify-center shrink-0">
-              <Info className="w-5 h-5" />
+              <Video className="w-5 h-5" />
             </div>
             <div>
               <p className="text-xs font-bold text-[#6F53C4]">
-                {guideLang === 'hi' ? 'आसान वीडियो/फोटो गाइड' : 'Simple Visual Guide'}
+                {guideLang === 'hi' ? 'ऐप वीडियो और फोटो गाइड' : 'Interactive Video & Visual Guide'}
               </p>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-[#493B59]">
-                {guideLang === 'hi' ? 'SafeCircle कैसे चलाएं' : 'How to Use SafeCircle'}
+                {guideLang === 'hi' ? 'SafeCircle के सभी फ़ीचर समझें' : 'Every SafeCircle Feature Explained'}
               </h2>
             </div>
           </div>
@@ -176,15 +210,29 @@ export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = (
                 हिंदी
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAll((v) => !v)}
-              className="px-3 py-1.5 rounded-full bg-[#FAF7FC] border border-[#EFE4EE] text-xs font-bold text-[#493B59] cursor-pointer"
-            >
-              {showAll
-                ? guideLang === 'hi' ? '1-एक करके देखें' : 'Step View'
-                : guideLang === 'hi' ? 'सभी 8 देखें' : 'View All 8'}
-            </button>
+            <div className="inline-flex rounded-full bg-[#FAF7FC] border border-[#EFE4EE] p-1 text-xs font-bold">
+              {(
+                [
+                  { id: 'video', label: guideLang === 'hi' ? 'वीडियो' : 'Video' },
+                  { id: 'step', label: guideLang === 'hi' ? 'स्टेप' : 'Steps' },
+                  { id: 'all', label: guideLang === 'hi' ? 'सभी' : 'All' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    stopSpeech();
+                    setViewMode(tab.id);
+                  }}
+                  className={`px-3 py-1 rounded-full cursor-pointer ${
+                    viewMode === tab.id ? 'bg-[#6F53C4] text-white' : 'text-[#6E5F7E]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -199,7 +247,33 @@ export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = (
           </div>
         </div>
 
-        {!showAll ? (
+        {viewMode === 'video' && (
+          <div className="rounded-3xl overflow-hidden border-2 border-[#DFD2FA] bg-[#161122] text-white shadow-xl">
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              src="/videos/safecircle-guide.mp4"
+              className="w-full aspect-video bg-black"
+            />
+            <div className="p-4 bg-[#1D172B] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <p className="text-white/85 font-semibold">
+                {guideLang === 'hi'
+                  ? 'SafeCircle फ़ीचर वीडियो गाइड — नीचे स्टेप या सभी कार्ड भी देख सकती हैं।'
+                  : 'SafeCircle Feature Video Guide — switch to Steps or All tabs anytime for detailed cards.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setViewMode('step')}
+                className="px-3.5 py-1.5 rounded-full bg-[#6F53C4] text-white font-bold cursor-pointer"
+              >
+                {guideLang === 'hi' ? 'स्टेप गाइड देखें →' : 'Open Step Guide →'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {viewMode === 'step' && (
           <div className="rounded-3xl border border-[#EFE4EE] bg-[#FAF7FC] overflow-hidden space-y-4 p-4 sm:p-5">
             <img
               src={current.image}
@@ -261,7 +335,9 @@ export const AboutAppModal: React.FC<{ open: boolean; onClose: () => void }> = (
               </div>
             </div>
           </div>
-        ) : (
+        )}
+
+        {viewMode === 'all' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {GUIDE_ITEMS.map((item, idx) => {
               const Icon = item.icon;
