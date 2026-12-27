@@ -156,6 +156,23 @@ html.dark .bg-\[\#FFFCFE\] {
   }
 
   button,
+  [role="button"] {
+    transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  button:not(:disabled):hover,
+  [role="button"]:not([aria-disabled="true"]):hover {
+    filter: contrast(1.08) brightness(0.96);
+    box-shadow: 0 8px 18px -10px rgba(73, 59, 89, 0.28);
+  }
+
+  html.dark button:not(:disabled):hover,
+  html.dark [role="button"]:not([aria-disabled="true"]):hover {
+    filter: contrast(1.1) brightness(1.12);
+    box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.55);
+  }
+
+  button,
   a,
   input,
   select,
@@ -248,9 +265,9 @@ html.dark .bg-\[\#FFFCFE\] {
 
 .pastel-btn-primary:hover {
   transform: translateY(-1.5px);
-  filter: brightness(1.03);
+  filter: contrast(1.1) brightness(0.96);
   box-shadow:
-    0 16px 30px -10px rgba(121, 90, 208, 0.58),
+    0 16px 30px -10px rgba(121, 90, 208, 0.65),
     inset 0 1.5px 3px rgba(255, 255, 255, 0.55);
 }
 
