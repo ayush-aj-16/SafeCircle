@@ -1077,6 +1077,48 @@ export const DashboardScreen: React.FC = () => {
         </form>
       </section>
 
+      {/* Harassment & Cybercrime Anonymous Complaint Redirect */}
+      <section className="pastel-card overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch border-2 border-[#F5B7AC]">
+        <div className="md:col-span-4 relative min-h-[150px]">
+          <img
+            src={MEDIA_ASSETS.voiceGuardConcept}
+            alt="Support for harassment, stalking, and online abuse complaints"
+            className="w-full h-full object-cover"
+          />
+          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#C83752] text-white text-[10px] font-bold uppercase tracking-wide shadow">
+            Harassment Complaint
+          </span>
+        </div>
+        <div className="md:col-span-8 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 max-w-xl">
+            <h2 className="font-display text-lg font-bold text-[#493B59]">
+              Report Harassment, Stalking or Cyber Abuse Anonymously
+            </h2>
+            <p className="text-xs text-[#6E5F7E] leading-relaxed">
+              Directly submit an anonymous harassment or cybercrime complaint on the official Cybercrime Portal (`cybercrime.gov.in`).
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="https://cybercrime.gov.in/crimereportanonymously"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full pastel-btn-sos text-xs font-display font-bold"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              File Complaint Now
+            </a>
+            <button
+              type="button"
+              onClick={() => setScreen('report')}
+              className="px-4 py-2.5 rounded-full bg-white border border-[#EFE4EE] text-xs font-bold text-[#493B59] cursor-pointer"
+            >
+              Local Incident Form
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Bottom 2-column Summary: Trusted Contacts & Recent History */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="pastel-card p-6 space-y-4">

@@ -42,11 +42,46 @@ export const IncidentReportScreen: React.FC = () => {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold text-[#493B59]">Report Unsafe Location</h1>
+        <h1 className="font-display text-3xl font-bold text-[#493B59]">Report Unsafe Location &amp; Harassment</h1>
         <p className="text-sm text-[#6E5F7E] mt-1">
-          Reports enter admin moderation before affecting SafeRoute estimates to help prevent spam or false listings.
+          Reports enter admin moderation before affecting SafeRoute estimates, or file an anonymous official cybercrime/harassment complaint below.
         </p>
       </div>
+
+      {/* Harassment & Cybercrime Official Complaint Portal */}
+      <section className="rounded-[28px] border-2 border-[#F5B7AC] bg-gradient-to-r from-[#FFF4F2] via-[#FFF9FC] to-[#F3EEFF] overflow-hidden shadow-sm grid grid-cols-1 sm:grid-cols-12 items-stretch">
+        <div className="sm:col-span-5 relative min-h-[160px] bg-[#FFE3DC]">
+          <img
+            src={MEDIA_ASSETS.voiceGuardConcept}
+            alt="Harassment, stalking, and cybercrime support illustration"
+            className="w-full h-full object-cover"
+          />
+          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#C83752] text-white text-[10px] font-bold uppercase tracking-wide shadow">
+            Harassment &amp; Abuse Help
+          </span>
+        </div>
+        <div className="sm:col-span-7 p-5 space-y-3 flex flex-col justify-between">
+          <div className="space-y-1.5">
+            <h2 className="font-display text-lg font-bold text-[#493B59]">
+              File Anonymous Harassment / Cybercrime Complaint
+            </h2>
+            <p className="text-xs text-[#6E5F7E] leading-relaxed">
+              Facing online harassment, stalking, blackmail, morphing, or cyberbullying? Report directly and anonymously on the official Government of India Cybercrime Portal.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="https://cybercrime.gov.in/crimereportanonymously"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full pastel-btn-sos text-xs font-display font-bold"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open Cybercrime Complaint Portal
+            </a>
+          </div>
+        </div>
+      </section>
 
       <form
         className="pastel-card p-6 sm:p-7 space-y-4"
