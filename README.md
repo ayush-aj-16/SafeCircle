@@ -4,6 +4,10 @@ A full-stack, mobile-first AI-powered women safety platform combining **SafeRout
 
 ---
 
+## System Architecture
+
+![SafeCircle Architecture](ayush-aj-16-safecircle-diagram.png)
+
 ## Architecture Overview
 
 | Layer | Implementation in Repository |
