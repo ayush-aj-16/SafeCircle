@@ -290,7 +290,12 @@ interface AppContextValue {
   sendFamilyChatMessage: (
     sender: 'user' | 'parent',
     text: string,
-    audio?: { dataUrl: string; durationSeconds: number },
+    media?: {
+      dataUrl?: string;
+      durationSeconds?: number;
+      imageDataUrl?: string;
+      vehiclePlate?: string;
+    },
   ) => void;
   markFamilyChatRead: (viewer: 'user' | 'parent') => void;
   deleteFamilyChatMessage: (id: string) => void;
@@ -807,10 +812,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (
       sender: 'user' | 'parent',
       text: string,
-      audio?: { dataUrl: string; durationSeconds: number },
+      media?: {
+        dataUrl?: string;
+        durationSeconds?: number;
+        imageDataUrl?: string;
+        vehiclePlate?: string;
+      },
     ) => {
       const clean = text.trim();
-      if (!clean && !audio) return;
+      if (!clean && !media?.dataUrl && !media?.imageDataUrl && !media?.vehiclePlate) return;
       const msg: FamilyChatMessage = {
         id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         sender,
@@ -819,7 +829,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? profile.displayName || 'SafeCircle Member'
             : wardGuardianLinks.find((l) => l.status === 'active')?.guardianName || 'Parent / Guardian',
         text: clean.slice(0, 500),
-        ...(audio ? { audioDataUrl: audio.dataUrl, audioDurationSeconds: audio.durationSeconds } : {}),
+        ...(media?.dataUrl ? { audioDataUrl: media.dataUrl, audioDurationSeconds: media.durationSeconds } : {}),
+        ...(media?.imageDataUrl ? { imageDataUrl: media.imageDataUrl } : {}),
+        ...(media?.vehiclePlate ? { vehiclePlate: media.vehiclePlate.trim().slice(0, 40) } : {}),
         createdAtIso: new Date().toISOString(),
         readByRecipient: false,
       };

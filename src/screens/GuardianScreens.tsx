@@ -641,6 +641,14 @@ export const GuardianDashboardScreen: React.FC = () => {
                                 <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
+                            {msg.vehiclePlate && (
+                              <p className={`inline-block px-2 py-0.5 rounded font-mono text-[10px] font-bold ${isParent ? 'bg-white/20 text-white' : 'bg-[#F5EFFF] text-[#5B41A8]'}`}>
+                                Plate: {msg.vehiclePlate}
+                              </p>
+                            )}
+                            {msg.imageDataUrl && (
+                              <img src={msg.imageDataUrl} alt="Travel photo from user" className="w-full max-w-[220px] max-h-40 object-cover rounded-xl border border-white/20" />
+                            )}
                             {msg.audioDataUrl && (
                               <audio controls src={msg.audioDataUrl} className="h-8 w-full max-w-[220px]" />
                             )}

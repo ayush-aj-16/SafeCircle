@@ -165,6 +165,8 @@ export const DashboardScreen: React.FC = () => {
     t,
   } = useApp();
   const [chatDraft, setChatDraft] = useState('');
+  const [travelPlate, setTravelPlate] = useState('');
+  const [travelPhoto, setTravelPhoto] = useState<string | null>(null);
   const [ambulanceOpen, setAmbulanceOpen] = useState(false);
   const [recordingAudio, setRecordingAudio] = useState(false);
   const audioRecRef = useRef<MediaRecorder | null>(null);
@@ -1037,6 +1039,14 @@ export const DashboardScreen: React.FC = () => {
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
+                    {msg.vehiclePlate && (
+                      <p className={`inline-block px-2 py-0.5 rounded font-mono text-[11px] font-bold ${isUser ? 'bg-white/20 text-white' : 'bg-[#F5EFFF] text-[#5B41A8]'}`}>
+                        Plate: {msg.vehiclePlate}
+                      </p>
+                    )}
+                    {msg.imageDataUrl && (
+                      <img src={msg.imageDataUrl} alt="Shared travel photo" className="w-full max-w-[230px] max-h-40 object-cover rounded-xl border border-white/20" />
+                    )}
                     {msg.audioDataUrl && (
                       <audio controls src={msg.audioDataUrl} className="h-8 w-full max-w-[230px]" />
                     )}
@@ -1050,6 +1060,56 @@ export const DashboardScreen: React.FC = () => {
             })
           )}
         </div>
+
+        <form
+          className="rounded-2xl border border-[#EFE4EE] bg-[#FAF7FC] p-3 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const plate = travelPlate.trim().toUpperCase();
+            if (!plate && !travelPhoto) return;
+            const mapsUrl = `https://maps.google.com/?q=${lastKnownLocation.lat.toFixed(5)},${lastKnownLocation.lng.toFixed(5)}`;
+            sendFamilyChatMessage(
+              'user',
+              `Travelling${plate ? ` · Number Plate: ${plate}` : ''}. Location: ${mapsUrl}`,
+              { ...(plate ? { vehiclePlate: plate } : {}), ...(travelPhoto ? { imageDataUrl: travelPhoto } : {}) },
+            );
+            setTravelPlate('');
+            setTravelPhoto(null);
+          }}
+        >
+          <input
+            type="text"
+            value={travelPlate}
+            onChange={(e) => setTravelPlate(e.target.value.toUpperCase())}
+            placeholder="Cab / Auto number plate (e.g. MH 12 AB 4567)"
+            className="flex-1 min-w-[180px] pastel-input px-3 py-2 text-xs font-mono uppercase"
+          />
+          <label className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white border border-[#DFD2FA] text-[11px] font-bold text-[#5B41A8] cursor-pointer">
+            <Camera className="w-3.5 h-3.5" />
+            {travelPhoto ? 'Photo Ready' : 'Upload Photo'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  if (typeof reader.result === 'string') setTravelPhoto(reader.result);
+                };
+                reader.readAsDataURL(file);
+              }}
+            />
+          </label>
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-full pastel-btn-primary text-[11px] font-bold cursor-pointer"
+          >
+            Send Travel Info
+          </button>
+        </form>
 
         <form
           className="flex gap-2"

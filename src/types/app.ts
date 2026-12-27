@@ -280,6 +280,8 @@ export interface FamilyChatMessage {
   text: string;
   audioDataUrl?: string;
   audioDurationSeconds?: number;
+  imageDataUrl?: string;
+  vehiclePlate?: string;
   createdAtIso: string;
   readByRecipient: boolean;
   readAtIso?: string;

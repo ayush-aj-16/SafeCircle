@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   Clock,
   Hospital,
@@ -8,6 +9,7 @@ import {
   Navigation,
   Phone,
   Plus,
+  Send,
   Shield,
   ShieldCheck,
   Wifi,
@@ -313,6 +315,8 @@ export const SafeCircleJourneyScreen: React.FC = () => {
     safePlaces,
     unsafeZones,
     quotaExceeded,
+    sendFamilyChatMessage,
+    showToast,
     t,
   } = useApp();
 
@@ -325,6 +329,35 @@ export const SafeCircleJourneyScreen: React.FC = () => {
     contacts.slice(0, 2).map((c) => c.id),
   );
   const [askSafeArrival, setAskSafeArrival] = useState(false);
+  const [vehiclePlate, setVehiclePlate] = useState('');
+  const [travelPhotoUrl, setTravelPhotoUrl] = useState<string | null>(null);
+
+  const handleTravelPhotoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') setTravelPhotoUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSendTravelInfo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const plate = vehiclePlate.trim().toUpperCase();
+    if (!plate && !travelPhotoUrl) {
+      showToast('Enter a vehicle number plate or upload a photo first.', 'warn');
+      return;
+    }
+    const mapsUrl = `https://maps.google.com/?q=${location.lat.toFixed(5)},${location.lng.toFixed(5)}`;
+    const text = `Travelling to ${activeJourney?.destinationLabel || destinationLabel}${plate ? ` · Vehicle Plate: ${plate}` : ''}. Location: ${mapsUrl}`;
+    sendFamilyChatMessage('user', text, {
+      ...(plate ? { vehiclePlate: plate } : {}),
+      ...(travelPhotoUrl ? { imageDataUrl: travelPhotoUrl } : {}),
+    });
+    setVehiclePlate('');
+    setTravelPhotoUrl(null);
+  };
 
   useEffect(() => {
     if (!journeyPrefill) return;
@@ -671,6 +704,54 @@ export const SafeCircleJourneyScreen: React.FC = () => {
               </button>
             </form>
           )}
+
+          {/* Share Travel Vehicle Number Plate / Photo to Parents */}
+          <form onSubmit={handleSendTravelInfo} className="pastel-card p-6 space-y-3">
+            <h2 className="font-display text-base font-semibold text-[#493B59] flex items-center gap-2">
+              <Camera className="w-4 h-4 text-[#6F53C4]" />
+              Share Cab / Vehicle Photo &amp; Number Plate to Parents
+            </h2>
+            <p className="text-xs text-[#6E5F7E]">
+              Travelling by cab, auto, or bus? Send the vehicle number plate or a photo directly to your parent/guardian chat.
+            </p>
+            <input
+              type="text"
+              value={vehiclePlate}
+              onChange={(e) => setVehiclePlate(e.target.value.toUpperCase())}
+              placeholder="Vehicle number plate (e.g., MH 12 AB 4567)"
+              className="w-full pastel-input px-4 py-2.5 text-sm font-mono uppercase"
+            />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#DFD2FA] text-xs font-bold text-[#5B41A8] cursor-pointer hover:bg-[#F5EFFF]">
+                <Camera className="w-3.5 h-3.5" />
+                {travelPhotoUrl ? 'Change Photo' : 'Upload / Take Photo'}
+                <input type="file" accept="image/*" capture="environment" onChange={handleTravelPhotoPick} className="hidden" />
+              </label>
+              {travelPhotoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setTravelPhotoUrl(null)}
+                  className="text-xs font-bold text-[#9C3325] hover:underline cursor-pointer"
+                >
+                  Remove Photo
+                </button>
+              )}
+              <button
+                type="submit"
+                className="ml-auto inline-flex items-center gap-1.5 px-5 py-2 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                Send to Parent
+              </button>
+            </div>
+            {travelPhotoUrl && (
+              <img
+                src={travelPhotoUrl}
+                alt="Travel vehicle preview"
+                className="w-full max-h-44 object-cover rounded-2xl border border-[#EFE4EE]"
+              />
+            )}
+          </form>
         </div>
 
         <div className="lg:col-span-6">
