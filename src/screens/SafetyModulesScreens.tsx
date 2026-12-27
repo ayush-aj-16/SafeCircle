@@ -445,32 +445,47 @@ export const TrustedContactsScreen: React.FC = () => {
       </form>
 
       <div className="pastel-card divide-y divide-[#F3E8F1]">
-        {contacts.map((c) => (
-          <div key={c.id} className="p-5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <PastelIconOrb tone="blush" size="sm">
-                <span className="font-display font-bold text-xs">{c.name.slice(0, 1).toUpperCase()}</span>
-              </PastelIconOrb>
-              <div className="space-y-0.5">
-                <p className="font-display text-sm font-semibold text-[#493B59]">{c.name}</p>
-                <p className="text-xs text-[#6E5F7E]">
-                  {c.relationship} · Priority {c.priority} · SMS fallback {c.smsFallbackEnabled ? 'on' : 'off'}
-                </p>
+        {contacts.length === 0 ? (
+          <div className="p-8 text-center space-y-1.5">
+            <p className="font-display text-sm font-semibold text-[#493B59]">No emergency contacts added yet</p>
+            <p className="text-xs text-[#6E5F7E]">
+              Add your parent, guardian, or trusted friend above to enable SOS alerts, Quick Dial, and Emergency QR contact details.
+            </p>
+          </div>
+        ) : (
+          contacts.map((c) => (
+            <div key={c.id} className="p-5 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <PastelIconOrb tone="blush" size="sm">
+                  <span className="font-display font-bold text-xs">{c.name.slice(0, 1).toUpperCase()}</span>
+                </PastelIconOrb>
+                <div className="space-y-0.5">
+                  <p className="font-display text-sm font-semibold text-[#493B59]">{c.name}</p>
+                  <p className="text-xs text-[#6E5F7E]">
+                    {c.relationship} · Priority {c.priority} · SMS fallback {c.smsFallbackEnabled ? 'on' : 'off'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-xs tabular-nums text-[#6E5F7E]">{c.phone}</span>
+                <a
+                  href={`tel:${c.phone}`}
+                  className="px-3 py-1.5 rounded-full bg-[#E4F5EA] border border-[#8AD1AE] text-xs font-bold text-[#1E5C41] hover:brightness-97"
+                >
+                  Call
+                </a>
+                <button
+                  type="button"
+                  onClick={() => removeContact(c.id)}
+                  className="p-2 rounded-full text-[#8A7B99] hover:text-[#E64560] hover:bg-[#FFDFDA] cursor-pointer transition-colors"
+                  aria-label={`Remove ${c.name}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs tabular-nums text-[#6E5F7E]">{c.phone}</span>
-              <button
-                type="button"
-                onClick={() => removeContact(c.id)}
-                className="p-2 rounded-full text-[#8A7B99] hover:text-[#E64560] hover:bg-[#FFDFDA] cursor-pointer transition-colors"
-                aria-label={`Remove ${c.name}`}
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
       <GuardianAccessManager />
     </div>

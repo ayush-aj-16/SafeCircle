@@ -33,7 +33,6 @@ import {
   SAMPLE_ADMIN_ALERTS,
   SAMPLE_ADMIN_USERS,
   SAMPLE_CAMPUS_INCIDENTS,
-  SAMPLE_CONTACTS,
   SAMPLE_EVIDENCE,
   SAMPLE_GUARDIAN_LINKS,
   SAMPLE_HISTORY,
@@ -352,12 +351,33 @@ interface AppContextValue {
   confirmShakeSosNow: () => void;
 }
 
+const CONTACTS_STORAGE_PREFIX = 'safecircle_contacts_v1_';
+
+function loadLocalContacts(uid: string): TrustedContactItem[] {
+  try {
+    const raw = localStorage.getItem(`${CONTACTS_STORAGE_PREFIX}${uid || 'guest'}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalContacts(uid: string, list: TrustedContactItem[]): void {
+  try {
+    localStorage.setItem(`${CONTACTS_STORAGE_PREFIX}${uid || 'guest'}`, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 const DEFAULT_PROFILE: UserProfileData = {
   uid: 'demo-user',
   displayName: 'SafeCircle Member',
   email: 'demo@safecircle.local',
-  phone: '+91 98200 00100',
-  homeAddress: 'University Avenue, Block B, Pune',
+  phone: '',
+  homeAddress: '',
   role: 'student',
   accountStatus: 'active',
   safeWord: 'Sunflower',
@@ -498,7 +518,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [locationError, setLocationError] = useState<string | null>(null);
 
-  const [contacts, setContacts] = useState<TrustedContactItem[]>(SAMPLE_CONTACTS);
+  const [contacts, setContacts] = useState<TrustedContactItem[]>(() => loadLocalContacts('guest'));
   const [activeJourney, setActiveJourney] = useState<JourneyItem | null>(null);
   const [journeyPrefill, setJourneyPrefill] = useState<{
     destinationLabel: string;
@@ -1414,7 +1434,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             query(collection(db, 'trusted_contacts'), where('ownerId', '==', user.uid), limit(25)),
           );
           if (!contactsSnap.empty) {
-            setContacts(contactsSnap.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<TrustedContactItem, 'id'>) })));
+            const cloudContacts = contactsSnap.docs
+              .map((x) => ({ id: x.id, ...(x.data() as Omit<TrustedContactItem, 'id'>) }))
+              .sort((a, b) => a.priority - b.priority);
+            setContacts(cloudContacts);
+            saveLocalContacts(user.uid, cloudContacts);
+          } else {
+            const offlineOnly = loadLocalContacts(user.uid).filter((c) => c.id.startsWith('tc-'));
+            setContacts(offlineOnly);
           }
 
           const historySnap = await getDocs(
@@ -1438,6 +1465,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         } catch (err) {
           logFirestoreError(err, OperationType.GET, `users/${user.uid} (profile and initial sync)`);
+          setContacts(loadLocalContacts(user.uid));
           const code = (err as { code?: string })?.code;
           if (code === 'permission-denied') {
             showToast('Firestore permission denied. Deploy firestore.rules to project safecircle-42ce7.', 'error');
@@ -1751,6 +1779,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore if demo only
     }
     setProfile(DEFAULT_PROFILE);
+    setContacts([]);
     setDemoMode(true);
     try {
       localStorage.removeItem('safecircle_active_screen_v1');
@@ -1825,9 +1854,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addContact = useCallback(
     async (c: Omit<TrustedContactItem, 'id' | 'ownerId'>) => {
+      const ownerUid = firebaseUser?.uid || profile.uid || 'guest';
       const tempId = `tc-${Date.now()}`;
-      const entry: TrustedContactItem = { ...c, id: tempId, ownerId: firebaseUser?.uid || profile.uid };
-      setContacts((prev) => [...prev, entry].sort((a, b) => a.priority - b.priority));
+      const entry: TrustedContactItem = { ...c, id: tempId, ownerId: ownerUid };
+      setContacts((prev) => {
+        const next = [...prev, entry].sort((a, b) => a.priority - b.priority);
+        saveLocalContacts(ownerUid, next);
+        return next;
+      });
       if (firebaseUser && isOnline) {
         try {
           const ref = await addDoc(collection(db, 'trusted_contacts'), {
@@ -1841,7 +1875,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          setContacts((prev) => prev.map((x) => (x.id === tempId ? { ...x, id: ref.id } : x)));
+          setContacts((prev) => {
+            const next = prev.map((x) => (x.id === tempId ? { ...x, id: ref.id } : x));
+            saveLocalContacts(ownerUid, next);
+            return next;
+          });
         } catch (err) {
           handleFirestoreError(err, OperationType.CREATE, 'trusted_contacts');
         }
@@ -1853,7 +1891,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const removeContact = useCallback(
     async (id: string) => {
-      setContacts((prev) => prev.filter((c) => c.id !== id));
+      const ownerUid = firebaseUser?.uid || profile.uid || 'guest';
+      setContacts((prev) => {
+        const next = prev.filter((c) => c.id !== id);
+        saveLocalContacts(ownerUid, next);
+        return next;
+      });
       if (firebaseUser && isOnline && !id.startsWith('tc-')) {
         try {
           await deleteDoc(doc(db, 'trusted_contacts', id));
@@ -1863,7 +1906,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       showToast('Trusted contact removed.', 'info');
     },
-    [firebaseUser, isOnline, showToast],
+    [firebaseUser, profile.uid, isOnline, showToast],
   );
 
   const dispatchEmergencyNow = useCallback(

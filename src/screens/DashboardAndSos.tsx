@@ -134,6 +134,7 @@ export const DashboardScreen: React.FC = () => {
     activeJourney,
     voiceGuard,
     contacts,
+    addContact,
     safePlaces,
     history,
     notifications,
@@ -1198,28 +1199,43 @@ export const DashboardScreen: React.FC = () => {
             </button>
           </div>
           <div className="divide-y divide-[#F3E8F1]">
-            {contacts.slice(0, 3).map((c) => (
-              <div key={c.id} className="py-3 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-[#493B59]">{c.name}</p>
-                  <p className="text-xs text-[#6E5F7E]">
-                    {c.relationship} · Priority {c.priority}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="hidden sm:inline font-mono text-xs tabular-nums text-[#6E5F7E]">
-                    {c.phone}
-                  </span>
-                  <a
-                    href={`tel:${c.phone}`}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E4F5EA] border border-[#8AD1AE] text-xs font-bold text-[#1E5C41] hover:brightness-97"
-                  >
-                    <PhoneCall className="w-3 h-3" />
-                    Call
-                  </a>
-                </div>
+            {contacts.length === 0 ? (
+              <div className="py-5 text-center space-y-2.5">
+                <p className="text-xs text-[#6E5F7E]">
+                  No emergency contacts added yet. Add a parent, guardian, or trusted friend so SOS and Quick Dial can reach them.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setScreen('contacts')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full pastel-btn-primary text-xs font-display font-semibold cursor-pointer"
+                >
+                  + Add Emergency Contact
+                </button>
               </div>
-            ))}
+            ) : (
+              contacts.slice(0, 3).map((c) => (
+                <div key={c.id} className="py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-[#493B59]">{c.name}</p>
+                    <p className="text-xs text-[#6E5F7E]">
+                      {c.relationship} · Priority {c.priority}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="hidden sm:inline font-mono text-xs tabular-nums text-[#6E5F7E]">
+                      {c.phone}
+                    </span>
+                    <a
+                      href={`tel:${c.phone}`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E4F5EA] border border-[#8AD1AE] text-xs font-bold text-[#1E5C41] hover:brightness-97"
+                    >
+                      <PhoneCall className="w-3 h-3" />
+                      Call
+                    </a>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
           <div className="pt-2 border-t border-[#F3E8F1] flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-[#6E5F7E]">Quick Dial:</span>
@@ -1283,6 +1299,7 @@ export const SosScreen: React.FC = () => {
     profile,
     updateProfile,
     contacts,
+    addContact,
     safePlaces,
     unsafeZones,
     location,
@@ -1307,6 +1324,10 @@ export const SosScreen: React.FC = () => {
   } = useApp();
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [sosAmbulanceOpen, setSosAmbulanceOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [qcName, setQcName] = useState('');
+  const [qcRel, setQcRel] = useState('');
+  const [qcPhone, setQcPhone] = useState('');
 
   // Live SOS front + rear camera, mic, auto-flash, and timestamped recording
   const rearVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -1880,36 +1901,94 @@ export const SosScreen: React.FC = () => {
               One-tap calling for your priority trusted contacts and national emergency helplines.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setScreen('contacts')}
-            className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setQuickAddOpen((v) => !v)}
+              className="text-xs font-bold text-[#2D8A64] hover:underline cursor-pointer"
+            >
+              {quickAddOpen ? 'Close' : '+ Add Contact'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setScreen('contacts')}
+              className="text-xs font-bold text-[#6F53C4] hover:underline cursor-pointer"
+            >
+              Manage Contacts
+            </button>
+          </div>
+        </div>
+        {(quickAddOpen || contacts.length === 0) && (
+          <form
+            className="rounded-2xl border border-[#EFE4EE] bg-[#FAF7FC] p-3.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!qcName.trim() || !qcPhone.trim()) return;
+              await addContact({
+                name: qcName.trim(),
+                relationship: qcRel.trim() || 'Family / Guardian',
+                phone: qcPhone.trim(),
+                priority: contacts.length + 1,
+                smsFallbackEnabled: true,
+              });
+              setQcName('');
+              setQcRel('');
+              setQcPhone('');
+              setQuickAddOpen(false);
+            }}
           >
-            Edit Contacts
-          </button>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {[...contacts]
-            .sort((a, b) => a.priority - b.priority)
-            .map((c) => (
-              <a
-                key={c.id}
-                href={`tel:${c.phone}`}
-                className="rounded-2xl border border-[#C6EBD7] bg-[#EEFAF3] p-3.5 flex items-center justify-between gap-2 hover:brightness-97 transition"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#493B59] truncate">
-                    #{c.priority} {c.name}
-                  </p>
-                  <p className="text-[11px] text-[#6E5F7E] font-mono truncate">{c.phone}</p>
-                </div>
-                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#2D8A64] text-white text-[11px] font-bold shrink-0">
-                  <PhoneCall className="w-3 h-3" />
-                  Call
-                </span>
-              </a>
-            ))}
-        </div>
+            <input
+              required
+              value={qcName}
+              onChange={(e) => setQcName(e.target.value)}
+              placeholder="Contact name"
+              className="pastel-input px-3 py-2 text-xs"
+            />
+            <input
+              value={qcRel}
+              onChange={(e) => setQcRel(e.target.value)}
+              placeholder="Relationship (e.g. Mother)"
+              className="pastel-input px-3 py-2 text-xs"
+            />
+            <input
+              required
+              value={qcPhone}
+              onChange={(e) => setQcPhone(e.target.value)}
+              placeholder="Phone number"
+              className="pastel-input px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="rounded-full pastel-btn-primary text-xs font-display font-semibold py-2 px-4 cursor-pointer"
+            >
+              Save Contact
+            </button>
+          </form>
+        )}
+        {contacts.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {[...contacts]
+              .sort((a, b) => a.priority - b.priority)
+              .map((c) => (
+                <a
+                  key={c.id}
+                  href={`tel:${c.phone}`}
+                  className="rounded-2xl border border-[#C6EBD7] bg-[#EEFAF3] p-3.5 flex items-center justify-between gap-2 hover:brightness-97 transition"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#493B59] truncate">
+                      #{c.priority} {c.name}
+                    </p>
+                    <p className="text-[11px] text-[#6E5F7E] font-mono truncate">{c.phone}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#2D8A64] text-white text-[11px] font-bold shrink-0">
+                    <PhoneCall className="w-3 h-3" />
+                    Call
+                  </span>
+                </a>
+              ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 text-xs pt-1">
           <a href="tel:112" className="px-4 py-2 rounded-full pastel-btn-sos font-bold">Call 112 (Emergency)</a>
           <a href="tel:181" className="px-4 py-2 rounded-full bg-[#F1E9FF] text-[#5B41A8] font-bold">Call 181 (Women Helpline)</a>
